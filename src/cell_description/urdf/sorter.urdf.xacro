@@ -1,0 +1,113 @@
+<?xml version="1.0"?>
+<!-- UR5e on a pedestal, with a long suction tube that reaches into Euro bins.
+     One file for the simulator, ros2_control and MoveIt. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="sorter">
+  <xacro:include filename="$(find ur_description)/urdf/ur_macro.xacro"/>
+  <xacro:property name="config" value="$(find ur_description)/config/ur5e"/>
+  <xacro:property name="pedestal_height" value="0.90"/>
+
+  <link name="sorter_foot"/>
+  <link name="sorter_pedestal">
+    <visual>
+      <origin xyz="0 0 ${pedestal_height/2}"/>
+      <geometry><cylinder radius="0.09" length="${pedestal_height}"/></geometry>
+      <material name="dark"><color rgba="0.25 0.27 0.30 1"/></material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${pedestal_height/2}"/>
+      <geometry><cylinder radius="0.09" length="${pedestal_height}"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 ${pedestal_height/2}"/>
+      <mass value="50"/>
+      <inertia ixx="3.5" iyy="3.5" izz="0.2" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+  <joint name="sorter_pedestal_joint" type="fixed">
+    <parent link="sorter_foot"/>
+    <child link="sorter_pedestal"/>
+  </joint>
+
+  <xacro:ur_robot name="ur5e" tf_prefix="sorter_" parent="sorter_pedestal"
+    joint_limits_parameters_file="${config}/joint_limits.yaml"
+    kinematics_parameters_file="${config}/default_kinematics.yaml"
+    physical_parameters_file="${config}/physical_parameters.yaml"
+    visual_parameters_file="${config}/visual_parameters.yaml">
+    <origin xyz="0 0 ${pedestal_height}"/>
+  </xacro:ur_robot>
+
+  <!-- A tube with one flat cup, 4 cm wide. z points towards the cube. -->
+  <xacro:property name="tcp_z" value="0.26"/>
+  <xacro:property name="lip" value="0.008"/>
+  <link name="sorter_gripper">
+    <visual>
+      <origin xyz="0 0 ${(tcp_z - 0.02)/2}"/>
+      <geometry><cylinder radius="0.012" length="${tcp_z - 0.02}"/></geometry>
+      <material name="dark"><color rgba="0.25 0.27 0.30 1"/></material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${(tcp_z - 0.02)/2}"/>
+      <geometry><cylinder radius="0.012" length="${tcp_z - 0.02}"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0.10"/>
+      <mass value="0.4"/>
+      <inertia ixx="0.002" iyy="0.002" izz="0.0002" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+  <joint name="sorter_gripper_joint" type="fixed">
+    <parent link="sorter_tool0"/>
+    <child link="sorter_gripper"/>
+  </joint>
+  <xacro:macro name="cup_part" params="x y">
+    <collision>
+      <origin xyz="${x} ${y} ${tcp_z - lip}"/>
+      <geometry><sphere radius="${lip}"/></geometry>
+    </collision>
+  </xacro:macro>
+  <link name="sorter_cup">
+    <xacro:cup_part x="0.012" y="0"/>
+    <xacro:cup_part x="-0.012" y="0"/>
+    <xacro:cup_part x="0" y="0.012"/>
+    <xacro:cup_part x="0" y="-0.012"/>
+    <inertial>
+      <origin xyz="0 0 ${tcp_z - lip}"/>
+      <mass value="0.05"/>
+      <inertia ixx="0.00001" iyy="0.00001" izz="0.00001" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+  <joint name="sorter_cup_joint" type="fixed">
+    <parent link="sorter_gripper"/>
+    <child link="sorter_cup"/>
+  </joint>
+  <link name="sorter_tcp"/>
+  <joint name="sorter_tcp_joint" type="fixed">
+    <parent link="sorter_gripper"/>
+    <child link="sorter_tcp"/>
+    <origin xyz="0 0 ${tcp_z}"/>
+  </joint>
+
+  <!-- Read by the isaacimi simulator, in N. A real cup of this size holds about 60 N. -->
+  <suction link="sorter_cup" force="30"/>
+
+  <ros2_control name="sorter" type="system">
+    <hardware>
+      <plugin>joint_state_topic_hardware_interface/JointStateTopicSystem</plugin>
+      <param name="joint_commands_topic">/sorter/joint_commands</param>
+      <param name="joint_states_topic">/sorter/simulated_joint_states</param>
+    </hardware>
+    <xacro:macro name="controlled_joint" params="name start">
+      <joint name="sorter_${name}">
+        <command_interface name="position"/>
+        <state_interface name="position"><param name="initial_value">${start}</param></state_interface>
+        <state_interface name="velocity"><param name="initial_value">0.0</param></state_interface>
+      </joint>
+    </xacro:macro>
+    <xacro:controlled_joint name="shoulder_pan_joint" start="1.6"/>
+    <xacro:controlled_joint name="shoulder_lift_joint" start="-1.3"/>
+    <xacro:controlled_joint name="elbow_joint" start="1.6"/>
+    <xacro:controlled_joint name="wrist_1_joint" start="-1.8708"/>
+    <xacro:controlled_joint name="wrist_2_joint" start="-1.5708"/>
+    <xacro:controlled_joint name="wrist_3_joint" start="0.0"/>
+  </ros2_control>
+</robot>

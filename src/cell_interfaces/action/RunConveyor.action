@@ -1,0 +1,7 @@
+# Move the bins on the conveyor.
+uint8 TO_SORTING=0   # until a bin is at the sorting place
+uint8 TO_EXIT=1      # until the bin has left the sorting place
+uint8 target
+---
+ErrorCode error
+---

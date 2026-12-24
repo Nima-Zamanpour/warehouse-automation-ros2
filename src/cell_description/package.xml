@@ -2,7 +2,7 @@
 <package format="3">
   <name>cell_description</name>
   <version>0.1.0</version>
-  <description>The bin arm, and the scenes of the cell for the isaacimi simulator</description>
+  <description>The arms, the conveyor and the scenes of the cell for the isaacimi simulator</description>
   <maintainer email="nima@example.com">Nima Zamanpour</maintainer>
   <license>MIT</license>
   <buildtool_depend>ament_cmake</buildtool_depend>

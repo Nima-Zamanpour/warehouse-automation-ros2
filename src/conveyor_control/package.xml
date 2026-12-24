@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>conveyor_control</name>
+  <version>0.1.0</version>
+  <description>Controls the belts of the conveyor with light barriers</description>
+  <maintainer email="nima@example.com">Nima Zamanpour</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>cell_interfaces</depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_action</depend>
+  <depend>std_msgs</depend>
+  <exec_depend>cell_description</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

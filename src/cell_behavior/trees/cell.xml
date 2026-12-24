@@ -1,7 +1,63 @@
 <?xml version="1.0"?>
-<root BTCPP_format="4" main_tree_to_execute="Cell">
+<!-- What the cell does, and in which order. {names in braces} are shared between the nodes. -->
+<root BTCPP_format="4">
+
+  <!-- The whole cell -->
   <BehaviorTree ID="Cell">
-    <!-- TODO: your tree. This placeholder ends at once. -->
-    <AlwaysSuccess/>
+    <Sequence>
+      <!-- The shelf can end up 2 cm away from its goal. 2 cm further from the arm, bottom_left would be out of reach. -->
+      <BringShelf shelf="map; 4.57; -2.77; 0; 0" goal="map; 3.98; 4.0; 0; 0" delivered="{shelf}" error="{error}"/>
+      <SubTree ID="EmptyShelf" shelf="{shelf}" slots="{slots}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Without the mobile robot: the shelf is already there -->
+  <BehaviorTree ID="Station">
+    <SubTree ID="EmptyShelf" shelf="world; 1.4975; 0; 0; 0" slots="{slots}"/>
+  </BehaviorTree>
+
+  <!-- One bin after the other. The first failure that ProcessBin cannot handle stops the line. -->
+  <BehaviorTree ID="EmptyShelf">
+    <LoopString queue="{slots}" value="{slot}">
+      <SubTree ID="ProcessBin" shelf="{shelf}" slot="{slot}"/>
+    </LoopString>
+  </BehaviorTree>
+
+  <BehaviorTree ID="ProcessBin">
+    <Fallback>
+      <Sequence>
+        <!-- After NO_PATH, the bin is still in its slot. The planner is random, so a second try is worth it. -->
+        <Fallback>
+          <TakeBin shelf="{shelf}" slot="{slot}" error="{error}"/>
+          <Sequence>
+            <ScriptCondition code="error == 'NO_PATH'"/>
+            <TakeBin name="TakeBin again" shelf="{shelf}" slot="{slot}" error="{error}"/>
+          </Sequence>
+        </Fallback>
+        <PlaceBin place="world; 0; 1.0; 0.75; 90" error="{error}"/>
+        <RunConveyor name="Conveyor to sorting" until="sorting" error="{error}"/>
+        <SubTree ID="SortCubes"/>
+        <RunConveyor name="Conveyor to exit" until="exit" error="{error}"/>
+      </Sequence>
+
+      <!-- An empty slot is no problem: go on with the next one -->
+      <ScriptCondition name="Slot is empty" code="error == 'NO_CONTACT'"/>
+    </Fallback>
+  </BehaviorTree>
+
+  <!-- Look, take one cube, look again: the other cubes may have moved.
+       A cube that was missed or lost only means another look. After the third failure, a person has to help. -->
+  <BehaviorTree ID="SortCubes">
+    <RetryUntilSuccessful num_attempts="3">
+      <Fallback>
+        <KeepRunningUntilFailure>
+          <Sequence>
+            <FindCube cube="{cube}" color="{color}" error="{error}"/>
+            <SortCube cube="{cube}" color="{color}" error="{error}"/>
+          </Sequence>
+        </KeepRunningUntilFailure>
+        <ScriptCondition name="Bin is empty" code="error == 'NO_CUBE'"/>
+      </Fallback>
+    </RetryUntilSuccessful>
   </BehaviorTree>
 </root>

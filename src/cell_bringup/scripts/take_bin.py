@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts one bin from the delivered shelf on the table. The behavior tree of the cell will do this later.
+"""Puts one bin from the delivered shelf on the conveyor, without the behavior tree. Useful to test the arm alone.
 
     ./cell.sh take middle_left
 """
@@ -35,7 +35,7 @@ def run(node, action, name, goal):
     future = future.result().get_result_async()
     rclpy.spin_until_future_complete(node, future)
     if future.result().status != GoalStatus.STATUS_SUCCEEDED:
-        sys.exit(f"Failed: {future.result().result.message}")
+        sys.exit(f"Failed: {future.result().result.error.message}")
 
 
 def main():
@@ -45,7 +45,7 @@ def main():
     rclpy.init()
     node = rclpy.create_node("take_bin_client")
     run(node, TakeBin, "take_bin", TakeBin.Goal(shelf=pose(1.4975, 0.0, 0.0), slot=slot))
-    run(node, PlaceBin, "place_bin", PlaceBin.Goal(place=pose(0.0, -1.0, 0.75, qz=-0.70710678, qw=0.70710678)))
+    run(node, PlaceBin, "place_bin", PlaceBin.Goal(place=pose(0.0, 1.0, 0.75, qz=0.70710678, qw=0.70710678)))
     print("Done")
 
 

@@ -1,0 +1,7 @@
+# Take a cube out of the bin and put it into the box of its colour.
+geometry_msgs/PoseStamped cube   # centre of its top side
+string color
+---
+ErrorCode error
+---
+string phase

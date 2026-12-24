@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>cell_bringup</name>
+  <version>0.1.0</version>
+  <description>Starts the cell in the simulation, and tests it</description>
+  <maintainer email="nima@example.com">Nima Zamanpour</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>bin_handling</exec_depend>
+  <exec_depend>cell_behavior</exec_depend>
+  <exec_depend>cell_description</exec_depend>
+  <exec_depend>conveyor_control</exec_depend>
+  <exec_depend>cube_sorting</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <test_depend>launch_testing_ament_cmake</test_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

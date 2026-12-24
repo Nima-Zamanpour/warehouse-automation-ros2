@@ -1,0 +1,64 @@
+robot_description_kinematics:
+  arm:
+    kinematics_solver: kdl_kinematics_plugin/KDLKinematicsPlugin
+    kinematics_solver_search_resolution: 0.005
+    kinematics_solver_timeout: 0.05
+
+# The joints could turn further. With these limits, the elbow always points up and the gripper down.
+robot_description_planning:
+  joint_limits:
+    sorter_shoulder_pan_joint: {has_position_limits: true, min_position: -3.1, max_position: 3.1, has_velocity_limits: true, max_velocity: 2.0,
+      has_acceleration_limits: true, max_acceleration: 5.0}
+    sorter_shoulder_lift_joint: {has_position_limits: true, min_position: -2.6, max_position: 0.0, has_velocity_limits: true, max_velocity: 2.0,
+      has_acceleration_limits: true, max_acceleration: 5.0}
+    sorter_elbow_joint: {has_position_limits: true, min_position: 0.05, max_position: 2.9, has_velocity_limits: true, max_velocity: 2.0,
+      has_acceleration_limits: true, max_acceleration: 5.0}
+    sorter_wrist_1_joint: {has_position_limits: true, min_position: -3.1, max_position: 0.5, has_velocity_limits: true, max_velocity: 2.0,
+      has_acceleration_limits: true, max_acceleration: 5.0}
+    sorter_wrist_2_joint: {has_position_limits: true, min_position: -3.09, max_position: -0.05, has_velocity_limits: true, max_velocity: 2.0,
+      has_acceleration_limits: true, max_acceleration: 5.0}
+    sorter_wrist_3_joint: {has_position_limits: true, min_position: -3.1, max_position: 3.1, has_velocity_limits: true, max_velocity: 2.0,
+      has_acceleration_limits: true, max_acceleration: 5.0}
+  cartesian_limits: {max_trans_vel: 1.0, max_trans_acc: 2.0, max_trans_dec: -2.0, max_rot_vel: 1.5}
+
+# Between bin and boxes, there is nothing in the way. This planner moves all joints directly to their goal, so every
+# cycle looks the same. MoveIt still checks for collisions.
+planning_pipelines: [pilz_industrial_motion_planner]
+default_planning_pipeline: pilz_industrial_motion_planner
+pilz_industrial_motion_planner:
+  planning_plugins: [pilz_industrial_motion_planner/CommandPlanner]
+  default_planner_config: PTP
+  request_adapters:
+    - default_planning_request_adapters/ResolveConstraintFrames
+    - default_planning_request_adapters/ValidateWorkspaceBounds
+    - default_planning_request_adapters/CheckStartStateBounds
+    - default_planning_request_adapters/CheckStartStateCollision
+  response_adapters:
+    - default_planning_response_adapters/ValidateSolution
+    - default_planning_response_adapters/DisplayMotionPath
+
+moveit_controller_manager: moveit_simple_controller_manager/MoveItSimpleControllerManager
+moveit_simple_controller_manager:
+  controller_names: [arm_controller]
+  arm_controller:
+    action_ns: follow_joint_trajectory
+    type: FollowJointTrajectory
+    default: true
+    joints:
+      - sorter_shoulder_pan_joint
+      - sorter_shoulder_lift_joint
+      - sorter_elbow_joint
+      - sorter_wrist_1_joint
+      - sorter_wrist_2_joint
+      - sorter_wrist_3_joint
+trajectory_execution:
+  allowed_execution_duration_scaling: 1.5
+  allowed_goal_duration_margin: 2.0
+  allowed_start_tolerance: 0.02
+
+publish_robot_description: true
+publish_robot_description_semantic: true
+publish_planning_scene: true
+publish_geometry_updates: true
+publish_state_updates: true
+publish_transforms_updates: true

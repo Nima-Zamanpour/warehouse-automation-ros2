@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Runs the cell in Docker. Needs no GPU. On Windows, start it inside WSL.
 #   ./cell.sh build            build the Docker images and the ROS packages
-#   ./cell.sh cell             the whole cell: the transporter and the arm (same options as station)
-#   ./cell.sh demo [SLOT]      in a second terminal: bring the shelf and put one bin on the table
-#   ./cell.sh station          the arm with a delivered shelf (add rviz:=true, headless:=true or speed:=2)
-#   ./cell.sh take SLOT        in a second terminal: put the bin from this slot on the table
-#   ./cell.sh behavior         in a second terminal: run the behavior tree
+#   ./cell.sh cell             the whole cell (add seed:=2 for other cubes, rviz:=true, headless:=true or speed:=2)
+#   ./cell.sh station          only the arms and the conveyor, with a delivered shelf (same options)
+#   ./cell.sh behavior         in a second terminal: run the behavior tree (add tree:=Station if only the station runs,
+#                              and slots:="top_left;top_right" for some of the bins)
+#   ./cell.sh take SLOT        in a second terminal: only put the bin from this slot on the conveyor
 #   ./cell.sh compile          build only the ROS packages, after a change
 #   ./cell.sh test             the system tests
 #   ./cell.sh [command]        a shell, or any other command; joins the running container if there is one
@@ -36,14 +36,15 @@ case "${1:-bash}" in
     run colcon build --base-paths src
     ;;
   compile) run colcon build --base-paths src ;;
-  cell) run ros2 launch bin_handling cell.launch.py "${@:2}" ;;
-  demo) run python3 src/bin_handling/scripts/demo.py "${@:2}" ;;
-  station) run ros2 launch bin_handling station.launch.py "${@:2}" ;;
-  take) run python3 src/bin_handling/scripts/take_bin.py "${@:2}" ;;
+  cell) run ros2 launch cell_bringup cell.launch.py "${@:2}" ;;
+  station) run ros2 launch cell_bringup station.launch.py "${@:2}" ;;
+  take) run ros2 run cell_bringup take_bin.py "${@:2}" ;;
   behavior) run ros2 launch cell_behavior cell_behavior.launch.py "${@:2}" ;;
   test)
-    run launch_test src/bin_handling/test/test_bin_handling.py
-    run launch_test src/bin_handling/test/test_cell.py
+    run python3 -m pytest -q src/cube_sorting/test
+    for test in bin_arm station cell; do
+      run launch_test "src/cell_bringup/test/test_$test.py"
+    done
     ;;
   *) run "${@:-bash}" ;;
 esac

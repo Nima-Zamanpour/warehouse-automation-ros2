@@ -5,11 +5,14 @@ find_package(ur_description REQUIRED)
 find_program(XACRO xacro REQUIRED)
 
 # The simulator reads plain URDF. The arm meshes stay in ur_description.
-set(ARM_URDF ${CMAKE_CURRENT_BINARY_DIR}/bin_arm.urdf)
-add_custom_command(
-  OUTPUT ${ARM_URDF}
-  COMMAND ${XACRO} ${CMAKE_CURRENT_SOURCE_DIR}/urdf/bin_arm.urdf.xacro -o ${ARM_URDF}
-  DEPENDS urdf/bin_arm.urdf.xacro)
-add_custom_target(arm_urdf ALL DEPENDS ${ARM_URDF})
-install(FILES ${ARM_URDF} DESTINATION share/${PROJECT_NAME}/urdf)
+foreach(name bin_arm conveyor sorter)
+  set(URDF ${CMAKE_CURRENT_BINARY_DIR}/${name}.urdf)
+  add_custom_command(
+    OUTPUT ${URDF}
+    COMMAND ${XACRO} ${CMAKE_CURRENT_SOURCE_DIR}/urdf/${name}.urdf.xacro -o ${URDF}
+    DEPENDS urdf/${name}.urdf.xacro)
+  list(APPEND URDFS ${URDF})
+endforeach()
+add_custom_target(urdf_files ALL DEPENDS ${URDFS})
+install(FILES ${URDFS} DESTINATION share/${PROJECT_NAME}/urdf)
 ament_package()

@@ -1,0 +1,6 @@
+# Look for a cube in the bin at the sorting place.
+---
+geometry_msgs/PoseStamped cube   # centre of its top side
+string color
+ErrorCode error
+---

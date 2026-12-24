@@ -11,6 +11,7 @@
     <visual>
       <origin xyz="0 0 ${pedestal_height/2}"/>
       <geometry><cylinder radius="0.12" length="${pedestal_height}"/></geometry>
+      <material name="dark"><color rgba="0.25 0.27 0.30 1"/></material>
     </visual>
     <collision>
       <origin xyz="0 0 ${pedestal_height/2}"/>
@@ -42,6 +43,7 @@
     <visual>
       <origin xyz="0 0 ${plate_z/2}"/>
       <geometry><cylinder radius="0.03" length="${plate_z}"/></geometry>
+      <material name="dark"><color rgba="0.25 0.27 0.30 1"/></material>
     </visual>
     <collision>
       <origin xyz="0 0 ${plate_z/2}"/>

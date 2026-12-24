@@ -1,0 +1,82 @@
+<?xml version="1.0"?>
+<!-- Two belts in a row, light barriers, and a camera above the place where the bins are emptied.
+     The origin is the foot of the bin arm. The bins move along y. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="conveyor">
+  <xacro:property name="top" value="0.75"/>
+  <xacro:property name="width" value="0.5"/>
+  <xacro:property name="sorting_y" value="2.7"/>  <!-- middle of a bin that is being emptied -->
+
+  <xacro:macro name="box" params="xyz size color">
+    <visual>
+      <origin xyz="${xyz}"/>
+      <geometry><box size="${size}"/></geometry>
+      <material name="${color}"/>
+    </visual>
+    <collision>
+      <origin xyz="${xyz}"/>
+      <geometry><box size="${size}"/></geometry>
+    </collision>
+  </xacro:macro>
+  <material name="frame"><color rgba="0.55 0.60 0.66 1"/></material>
+  <material name="rubber"><color rgba="0.13 0.14 0.15 1"/></material>
+  <material name="sensor"><color rgba="0.95 0.75 0.10 1"/></material>
+
+  <link name="conveyor">
+    <!-- Camera mast -->
+    <xacro:box xyz="0.5 ${sorting_y} 1.1" size="0.06 0.06 2.2" color="frame"/>
+    <xacro:box xyz="0.25 ${sorting_y} 2.2" size="0.56 0.06 0.06" color="frame"/>
+    <xacro:box xyz="0 ${sorting_y} 2.15" size="0.06 0.10 0.06" color="frame"/>
+    <xacro:macro name="leg" params="y">
+      <xacro:box xyz="0 ${y} 0.33" size="${width - 0.1} 0.06 0.66" color="frame"/>
+    </xacro:macro>
+    <xacro:leg y="0.8"/>
+    <xacro:leg y="2.9"/>
+    <xacro:leg y="5.0"/>
+    <xacro:leg y="7.1"/>
+    <!-- Reflectors of the light barriers -->
+    <xacro:macro name="reflector" params="y">
+      <xacro:box xyz="0.32 ${y} 0.80" size="0.02 0.04 0.20" color="frame"/>
+    </xacro:macro>
+    <xacro:reflector y="3.0"/>
+    <xacro:reflector y="3.68"/>
+    <xacro:reflector y="7.2"/>
+  </link>
+
+  <!-- A belt moves along its x axis, which points along y of the conveyor -->
+  <xacro:macro name="belt" params="name first last">
+    <link name="${name}">
+      <xacro:box xyz="0 0 0" size="${last - first} ${width} 0.08" color="rubber"/>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="conveyor"/>
+      <child link="${name}"/>
+      <origin xyz="0 ${(first + last)/2} ${top - 0.04}" rpy="0 0 ${pi/2}"/>
+    </joint>
+    <belt link="${name}"/>  <!-- read by the isaacimi simulator -->
+  </xacro:macro>
+  <xacro:belt name="infeed" first="0.60" last="3.05"/>
+  <xacro:belt name="outfeed" first="3.05" last="7.30"/>
+
+  <!-- The light beam starts here and points along x -->
+  <xacro:macro name="barrier" params="name y">
+    <link name="${name}">
+      <xacro:box xyz="0 0 -0.05" size="0.02 0.04 0.20" color="sensor"/>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="conveyor"/>
+      <child link="${name}"/>
+      <origin xyz="-0.32 ${y} 0.85"/>
+    </joint>
+  </xacro:macro>
+  <xacro:barrier name="barrier_sorting" y="3.0"/>   <!-- front of a bin that is at the sorting place -->
+  <xacro:barrier name="barrier_exit" y="3.68"/>     <!-- front of a bin that has left it -->
+  <xacro:barrier name="barrier_full" y="7.2"/>      <!-- end of the conveyor -->
+
+  <!-- z points down along the view, x along the conveyor -->
+  <link name="sorting_camera"/>
+  <joint name="sorting_camera_joint" type="fixed">
+    <parent link="conveyor"/>
+    <child link="sorting_camera"/>
+    <origin xyz="0 ${sorting_y} 2.1" rpy="${pi} 0 ${pi/2}"/>
+  </joint>
+</robot>

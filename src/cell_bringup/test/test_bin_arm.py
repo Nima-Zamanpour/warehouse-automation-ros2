@@ -3,19 +3,18 @@
 import math
 import os
 import unittest
-from pathlib import Path
 
 import launch_testing.actions
 import launch_testing.markers
 import pytest
 import rclpy
 from action_msgs.msg import GoalStatus
-from ament_index_python.packages import get_package_share_directory
 from cell_interfaces.action import PlaceBin, TakeBin
+from cell_interfaces.msg import ErrorCode
 from geometry_msgs.msg import PointStamped, PoseStamped
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
-from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch_ros.substitutions import FindPackageShare
 from rclpy.action import ActionClient
 from std_srvs.srv import SetBool
 from tf2_ros import Buffer, TransformException, TransformListener
@@ -23,16 +22,17 @@ from tf2_ros import Buffer, TransformException, TransformListener
 SLOT = os.environ.get("SLOT", "middle_left")
 OTHER_SLOT = "top_right" if SLOT != "top_right" else "top_left"
 SHELF_X = 1.4975
+WRONG_X = SHELF_X + float(os.environ.get("WRONG_X", "0.08"))
 
 
 @pytest.mark.launch_test
 @launch_testing.markers.keep_alive
 def generate_test_description():
-    launch = Path(get_package_share_directory("bin_handling")) / "launch" / "station.launch.py"
     return LaunchDescription(
         [
             IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(str(launch)), launch_arguments={"headless": "true"}.items()
+                [FindPackageShare("cell_bringup"), "/launch/station.launch.py"],
+                launch_arguments={"headless": "true"}.items()
             ),
             launch_testing.actions.ReadyToTest(),
         ]
@@ -100,48 +100,60 @@ class TestBinHandling(unittest.TestCase):
 
         return self.node.create_timer(0.05, measure)
 
-    def test_1_bin_from_shelf_to_table(self):
+    def test_1_bin_from_shelf_to_conveyor(self):
         shelf = pose(SHELF_X, 0.0, 0.0)
         answer = self.send(self.take, TakeBin.Goal(shelf=shelf, slot="attic"))
-        self.assertEqual(answer.result.error, TakeBin.Result.INVALID_GOAL)
-        answer = self.send(self.place, PlaceBin.Goal(place=pose(0.0, -1.0, 0.75)))
-        self.assertEqual(answer.result.error, PlaceBin.Result.INVALID_GOAL)
+        self.assertEqual(answer.result.error.value, ErrorCode.INVALID_GOAL)
+        answer = self.send(self.place, PlaceBin.Goal(place=pose(0.0, 1.0, 0.75)))
+        self.assertEqual(answer.result.error.value, ErrorCode.INVALID_GOAL)
+
+        # With this wrong pose of the shelf, one of its legs seems to be in the way. The arm leaves the bin in its slot.
+        wrong = pose(WRONG_X, 0.0, 0.0)
+        answer = self.send(self.take, TakeBin.Goal(shelf=wrong, slot=SLOT))
+        self.assertEqual(answer.result.error.value, ErrorCode.NO_PATH, answer.result.error.message)
 
         answer = self.send(self.take, TakeBin.Goal(shelf=shelf, slot=SLOT))
-        self.assertEqual(answer.status, GoalStatus.STATUS_SUCCEEDED, answer.result.message)
+        self.assertEqual(answer.status, GoalStatus.STATUS_SUCCEEDED, answer.result.error.message)
+
+        # The edge of the bin would be inside the conveyor here
+        beside = place_on_conveyor()
+        beside.pose.position.x, beside.pose.position.z = 0.42, 0.60
+        answer = self.send(self.place, PlaceBin.Goal(place=beside))
+        self.assertEqual(answer.result.error.value, ErrorCode.NO_PATH, answer.result.error.message)
+
         tilts = []
         timer = self.watch_tilt(tilts)
-        answer = self.send(self.place, PlaceBin.Goal(place=table_place()))
+        answer = self.send(self.place, PlaceBin.Goal(place=place_on_conveyor()))
         self.node.destroy_timer(timer)
-        self.assertEqual(answer.status, GoalStatus.STATUS_SUCCEEDED, answer.result.message)
+        self.assertEqual(answer.status, GoalStatus.STATUS_SUCCEEDED, answer.result.error.message)
         carried = tilts[: len(tilts) * 2 // 3]  # at the end, the empty arm moves back
 
         x, y, z = self.position(SLOT)
-        print(f"{SLOT}: off by {1000 * x:.0f}, {1000 * (y + 1):.0f}, {1000 * (z - 0.85):.0f} mm, tilted {max(carried):.0f} degrees")
+        print(f"{SLOT}: off by {1000 * x:.0f}, {1000 * (y - 1):.0f}, {1000 * (z - 0.838):.0f} mm, tilted {max(carried):.0f} degrees")
         self.assertLess(max(carried), 20)
         self.assertAlmostEqual(x, 0.0, delta=0.03)
-        self.assertAlmostEqual(y, -1.0, delta=0.03)
-        self.assertAlmostEqual(z, 0.85, delta=0.015)  # stands on the table
+        self.assertAlmostEqual(y, 1.0, delta=0.03)
+        self.assertAlmostEqual(z, 0.838, delta=0.005)  # stands on the conveyor: its centre of mass is 88 mm higher
 
         # The slot is empty now
         answer = self.send(self.take, TakeBin.Goal(shelf=shelf, slot=SLOT))
-        self.assertEqual(answer.result.error, TakeBin.Result.NO_CONTACT, answer.result.message)
+        self.assertEqual(answer.result.error.value, ErrorCode.NO_CONTACT, answer.result.error.message)
 
     def test_2_lost_bin_is_noticed(self):
         answer = self.send(self.take, TakeBin.Goal(shelf=pose(SHELF_X, 0.0, 0.0), slot=OTHER_SLOT))
-        self.assertEqual(answer.status, GoalStatus.STATUS_SUCCEEDED, answer.result.message)
+        self.assertEqual(answer.status, GoalStatus.STATUS_SUCCEEDED, answer.result.error.message)
 
         def cut_vacuum(message):
             if message.feedback.phase == "Carrying the bin":
                 self.node.create_timer(1.5, lambda: self.suction.call_async(SetBool.Request(data=False)))
 
-        answer = self.send(self.place, PlaceBin.Goal(place=table_place()), on_phase=cut_vacuum)
+        answer = self.send(self.place, PlaceBin.Goal(place=place_on_conveyor()), on_phase=cut_vacuum)
         self.assertEqual(answer.status, GoalStatus.STATUS_ABORTED)
-        self.assertEqual(answer.result.error, PlaceBin.Result.BIN_LOST, answer.result.message)
+        self.assertEqual(answer.result.error.value, ErrorCode.LOST, answer.result.error.message)
 
 
-def table_place():
-    """On the table, with the gripped side towards the arm."""
-    message = pose(0.0, -1.0, 0.75)
-    message.pose.orientation.z, message.pose.orientation.w = -0.70710678, 0.70710678
+def place_on_conveyor():
+    """On the conveyor, with the gripped side towards the arm."""
+    message = pose(0.0, 1.0, 0.75)
+    message.pose.orientation.z, message.pose.orientation.w = 0.70710678, 0.70710678
     return message

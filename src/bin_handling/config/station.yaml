@@ -14,12 +14,12 @@
       top_right: {face: [-0.327, -0.211, 1.603], yaw: 0.001, lift: 0.05, exit_y: -0.21}
       top_left: {face: [-0.320, 0.234, 1.602], yaw: -0.025, lift: 0.05, exit_y: 0.23}
 
-    # The way from the shelf to the table: x, y and yaw of the gripped side of the bin, for each point
-    via_points: [0.51, -0.45, 0.0,
-                 0.35, -0.60, -0.785]
+    # The way from the shelf to the conveyor: x, y and yaw of the gripped side of the bin, for each point
+    via_points: [0.51, 0.45, 0.0,
+                 0.35, 0.60, 0.785]
 
     # Boxes that are always there: x, y, z of the centre, then the size
-    obstacle_names: [floor, table]
+    obstacle_names: [floor, conveyor]
     obstacles:
       floor: [0.0, 0.0, -0.06, 6.0, 6.0, 0.1]
-      table: [0.0, -1.0, 0.37, 0.7, 0.9, 0.75]
+      conveyor: [0.0, 3.95, 0.37, 0.5, 6.7, 0.75]

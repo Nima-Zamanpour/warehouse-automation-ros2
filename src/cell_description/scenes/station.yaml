@@ -1,0 +1,38 @@
+# The bin arm with a shelf that has already been delivered, and a table. No warehouse and no transporter,
+# so it starts quickly. The arm is at the origin and looks along x.
+app: {headless: false, renderer: RayTracedLighting, livestream: false}
+world: {stage_units_in_meters: 1.0, physics_dt: 0.01, rendering_dt: 0.02}
+
+robot_plugins:
+  - filepath: ../../../isaacimi/examples/plugins/arm_plugins.py
+    classes: [JointCommandPlugin, SuctionPlugin, TruePositionPlugin]
+  - filepath: ../../../isaacimi/examples/plugins/joint_state_publisher_plugin.py
+    classes: [JointStatePublisherPlugin]
+
+scene:
+  environment: {usd_path: floor.usda, prim_path: /World/floor}
+  props:
+    - {name: shelf, usd_path: one_shelf.usda, prim_path: /World/shelf, position: [-2.27, 2.765, 0.005]}
+    - {name: table, usd_path: table.usda, prim_path: /World/table, position: [0.0, -1.0, 0.0]}
+  robots:
+    - name: bin_arm
+      usd_path: /ws/install/cell_description/share/cell_description/urdf/bin_arm.urdf
+      prim_path: /World/bin_arm
+      position: [0.0, 0.0, 0.0]
+      orientation: [1, 0, 0, 0]
+      plugins:
+        - class: JointCommandPlugin
+          params:
+            start_positions: {shoulder_lift_joint: -2.0, elbow_joint: 2.2, wrist_1_joint: -0.2, wrist_2_joint: 1.5708}
+        - class: JointStatePublisherPlugin
+        - class: SuctionPlugin
+          params: {link: cups}
+        - class: TruePositionPlugin
+          params:
+            objects:
+              bottom_right: /World/shelf/shelf_group/shelf_with_bins_04/shelf_with_bins/euro_bin_01/euro_bin/node_/mesh_
+              bottom_left: /World/shelf/shelf_group/shelf_with_bins_04/shelf_with_bins/euro_bin/euro_bin/node_/mesh_
+              middle_right: /World/shelf/shelf_group/shelf_with_bins_04/shelf_with_bins/euro_bin_02/euro_bin/node_/mesh_
+              middle_left: /World/shelf/shelf_group/shelf_with_bins_04/shelf_with_bins/euro_bin_03/euro_bin/node_/mesh_
+              top_right: /World/shelf/shelf_group/shelf_with_bins_04/shelf_with_bins/euro_bin_04/euro_bin/node_/mesh_
+              top_left: /World/shelf/shelf_group/shelf_with_bins_04/shelf_with_bins/euro_bin_05/euro_bin/node_/mesh_

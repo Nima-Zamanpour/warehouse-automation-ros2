@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>cell_description</name>
+  <version>0.1.0</version>
+  <description>The bin arm, and the scenes of the cell for the isaacimi simulator</description>
+  <maintainer email="nima@example.com">Nima Zamanpour</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <build_depend>ur_description</build_depend>
+  <build_depend>xacro</build_depend>
+  <exec_depend>ur_description</exec_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

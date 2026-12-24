@@ -1,0 +1,35 @@
+#usda 1.0
+(
+    defaultPrim = "Root"
+    doc = """Only shelf_with_bins_04 of the shelves in isaacimi, with its six bins. Its centre is at x = 3.77, y = -2.765."""
+    metersPerUnit = 0.01
+    upAxis = "Z"
+)
+
+def Xform "Root" (
+    prepend references = @../../../isaacimi/examples/environments/shelf_group_light.usda@
+)
+{
+    over "shelf_group"
+    {
+        over "shelf_with_bins" (active = false)
+        {
+        }
+
+        over "shelf_with_bins_01" (active = false)
+        {
+        }
+
+        over "shelf_with_bins_02" (active = false)
+        {
+        }
+
+        over "shelf_with_bins_03" (active = false)
+        {
+        }
+
+        over "shelf_with_bins_05" (active = false)
+        {
+        }
+    }
+}

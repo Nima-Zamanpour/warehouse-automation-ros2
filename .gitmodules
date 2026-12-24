@@ -1,0 +1,4 @@
+[submodule "isaacimi"]
+	path = isaacimi
+	url = https://github.com/Nima-Zamanpour/isaacimi.git
+	branch = fixed-arms

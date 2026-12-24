@@ -1,0 +1,25 @@
+/**:
+  ros__parameters:
+    # Places in the shelf, seen from the arm. Measured in the simulation: there is no camera yet.
+    #   face: middle of the side of the bin that faces the arm, in the frame of the shelf
+    #   yaw: how the bin is turned
+    #   lift: high enough to pass over the bin beside it, as some bins stand behind a leg of the shelf
+    #   exit_y: where the middle of the bin leaves the shelf
+    slot_names: [bottom_right, bottom_left, middle_right, middle_left, top_right, top_left]
+    slots:
+      bottom_right: {face: [-0.314, -0.195, 0.424], yaw: -0.044, lift: 0.23, exit_y: -0.17}
+      bottom_left: {face: [-0.286, 0.212, 0.421], yaw: -0.039, lift: 0.23, exit_y: 0.17}
+      middle_right: {face: [-0.325, -0.192, 1.012], yaw: -0.049, lift: 0.23, exit_y: -0.17}
+      middle_left: {face: [-0.282, 0.226, 1.011], yaw: -0.070, lift: 0.23, exit_y: 0.17}
+      top_right: {face: [-0.327, -0.211, 1.603], yaw: 0.001, lift: 0.05, exit_y: -0.21}
+      top_left: {face: [-0.320, 0.234, 1.602], yaw: -0.025, lift: 0.05, exit_y: 0.23}
+
+    # The way from the shelf to the table: x, y and yaw of the gripped side of the bin, for each point
+    via_points: [0.51, -0.45, 0.0,
+                 0.35, -0.60, -0.785]
+
+    # Boxes that are always there: x, y, z of the centre, then the size
+    obstacle_names: [floor, table]
+    obstacles:
+      floor: [0.0, 0.0, -0.06, 6.0, 6.0, 0.1]
+      table: [0.0, -1.0, 0.37, 0.7, 0.9, 0.75]

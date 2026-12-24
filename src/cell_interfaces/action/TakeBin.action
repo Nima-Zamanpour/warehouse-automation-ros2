@@ -1,0 +1,14 @@
+# Take a bin out of a shelf. The arm then holds it in front of the shelf.
+geometry_msgs/PoseStamped shelf   # centre of the shelf on the floor, x points away from the arm
+string slot                       # name of the place in the shelf
+---
+uint8 NONE=0
+uint8 INVALID_GOAL=1    # unknown slot, unknown frame, or the gripper is in the wrong state
+uint8 NO_PATH=2         # nothing has moved since the last completed phase
+uint8 MOTION_FAILED=3
+uint8 NO_CONTACT=4      # there was no bin where it should be
+uint8 BIN_LOST=5        # the bin fell off
+uint8 error
+string message
+---
+string phase

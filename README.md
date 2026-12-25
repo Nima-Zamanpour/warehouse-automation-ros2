@@ -14,7 +14,14 @@ Built with ROS 2 Jazzy, MoveIt 2, Nav2, BehaviorTree.CPP, OpenCV and MuJoCo. It 
 
 ## Run it
 
-On Windows, use a terminal inside WSL.
+On Windows, use a terminal inside WSL. The simulation is a submodule, so clone with `--recursive`:
+
+```bash
+git clone --recursive https://github.com/Nima-Zamanpour/mobile-manipulation.git
+cd mobile-manipulation
+```
+
+Then build and start it:
 
 ```bash
 ./cell.sh build                        # once: Docker images and ROS packages

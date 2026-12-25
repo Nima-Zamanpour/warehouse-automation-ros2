@@ -1,4 +1,5 @@
 # Look for a cube in the bin at the sorting place.
+bool one_color   # ignore the cubes of the most frequent colour, so that a bin of one colour remains
 ---
 geometry_msgs/PoseStamped cube   # centre of its top side
 string color

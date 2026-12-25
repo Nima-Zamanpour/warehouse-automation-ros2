@@ -1,0 +1,44 @@
+# The arm that puts bins into a shelf. The shelf is in front of it, as for the other arms, and the lanes end behind it.
+/**:
+  ros__parameters:
+    # Between the lanes and the shelf, the arm always turns over its left side. With this range, it cannot start in a
+    # pose from which the way would be blocked by the end of the shoulder joint.
+    robot_description_planning:
+      joint_limits:
+        shoulder_pan_joint: {min_position: -1.4, max_position: 4.6}
+
+    # Places in the shelf, from the middle of its rim, as the camera above it sees it. Bins have 6 mm to 2 cm of space on
+    # each side. "lift" is the height at which they are pushed in, and "exit_y" is where they pass the front posts.
+    # In the bottom level, the left bin has to come first: it needs the space of its neighbour on the way in.
+    slot_names: [top_left, top_right, middle_left, middle_right, bottom_left, bottom_right]
+    slots:
+      top_left: {face: [-0.320, 0.215, 1.607], yaw: 0.0, lift: 0.05, exit_y: 0.215}
+      top_right: {face: [-0.320, -0.215, 1.607], yaw: 0.0, lift: 0.05, exit_y: -0.215}
+      middle_left: {face: [-0.300, 0.208, 1.013], yaw: 0.0, lift: 0.04, exit_y: 0.208}
+      middle_right: {face: [-0.300, -0.209, 1.013], yaw: 0.0, lift: 0.04, exit_y: -0.209}
+      bottom_left: {face: [-0.305, 0.2165, 0.425], yaw: 0.0, lift: 0.12, exit_y: 0.202}
+      bottom_right: {face: [-0.305, -0.192, 0.425], yaw: 0.0, lift: 0.12, exit_y: -0.192}
+
+    # The way from the lanes to the shelf: x, y and yaw of the gripped side of the bin, for each point
+    carry_height: 1.22   # above the bins that wait in the lanes
+    store_via_points: [-0.55, 0.0, 3.1416,
+                       -0.39, 0.39, 2.356,
+                       0.0, 0.55, 1.571,
+                       0.35, 0.60, 0.785,
+                       0.51, 0.45, 0.0]
+
+    # Around the bin that will be gripped, and its neighbours. The lanes are 0.65 m apart, and it can be in any of them.
+    first_bins: [0.62, 3.05, 0.22]
+
+    # Boxes that are always there: x, y, z of the centre, then the size
+    obstacle_names: [floor, lanes, waiting_bins, shelf_camera, shelf_boom, shelf_mast, lane_camera, lane_boom, lane_mast]
+    obstacles:
+      floor: [0.0, 0.0, -0.06, 6.0, 6.0, 0.1]
+      lanes: [-2.15, 0.0, 0.37, 3.18, 1.85, 0.75]
+      waiting_bins: [-2.57, 0.0, 0.85, 2.30, 1.75, 0.22]
+      shelf_camera: [1.48, 0.0, 2.95, 0.14, 0.14, 0.16]
+      shelf_boom: [1.48, -0.7, 3.03, 0.10, 1.5, 0.10]
+      shelf_mast: [1.48, -1.4, 1.5, 0.12, 0.12, 3.0]
+      lane_camera: [-0.95, 0.0, 2.95, 0.14, 0.14, 0.16]
+      lane_boom: [-0.95, -0.7, 3.03, 0.10, 1.5, 0.10]
+      lane_mast: [-0.95, -1.4, 1.5, 0.12, 0.12, 3.0]

@@ -1,0 +1,6 @@
+# Pick up a bin that stands on a conveyor.
+geometry_msgs/PoseStamped place   # centre of the bottom of the bin, x points from the side to grip to the far side
+---
+ErrorCode error
+---
+string phase

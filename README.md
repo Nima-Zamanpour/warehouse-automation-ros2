@@ -1,13 +1,16 @@
-# Mobile manipulation cell
+# Warehouse with mobile robots, arms and conveyors
 
-A small production line in simulation. A mobile robot brings a shelf with six Euro bins. An arm puts the bins on a
-conveyor. A second arm looks into each bin with a camera and sorts the coloured cubes into boxes. A behavior tree
-connects all of it. Built with ROS 2 Jazzy, MoveIt 2, Nav2, BehaviorTree.CPP and MuJoCo. It runs in Docker and needs no
-GPU.
+A small automated warehouse in simulation. Two mobile robots bring shelves with Euro bins to two sorting lines. In each
+line, an arm puts the bins on a conveyor, and a second arm looks into them with a camera and takes out the cubes with the
+wrong colour. The conveyors of both lines merge into one. A camera reads the colour of each bin, and a separator sends it
+into one of three lanes. At the end of the lanes, another arm puts the bins into empty shelves, and the mobile robots bring
+these to the other side of the warehouse.
 
-![The robot brings a shelf, one arm puts a bin on the conveyor, and the other one sorts the cubes](docs/demo.gif)
+Built with ROS 2 Jazzy, MoveIt 2, Nav2, BehaviorTree.CPP, OpenCV and MuJoCo. It runs in Docker and needs no GPU.
 
-[The same as a video](docs/demo.mp4). The number on the right is the playback speed.
+![The mobile robots, the two sorting lines, the conveyor network and the storing arm at work](docs/demo.gif)
+
+[The same as a video](docs/demo.mp4). There, the number on the right is the playback speed. The GIF is 1.6 times faster.
 
 ## Run it
 
@@ -15,53 +18,79 @@ On Windows, use a terminal inside WSL.
 
 ```bash
 ./cell.sh build                        # once: Docker images and ROS packages
-./cell.sh cell                         # opens the whole cell; seed:=2 for other cubes, rviz:=true for RViz
-./cell.sh behavior                     # in a second terminal: brings the shelf and empties all six bins
-
-./cell.sh station                      # without the mobile robot, the shelf is already there: starts faster
-./cell.sh behavior tree:=Station       # in a second terminal
-
-./cell.sh compile                      # builds only the ROS packages, after a change
-./cell.sh test                         # all tests
+./cell.sh factory                      # opens the whole warehouse; seed:=2 for other cubes, headless:=true, speed:=2
+./cell.sh work                         # in a second terminal: starts both lines and the storing arm
 ```
 
-`slots:="top_left;middle_right"` empties only some of the bins. The slots are `bottom_`, `middle_` and `top_`, each with
-`left` and `right`, seen from the arm. The tree starts from a fresh cell, so start `cell` or `station` again before you
-run it a second time.
+There are smaller scenes for the single parts. They start faster:
 
-## The behavior tree
+| Scene | What it shows | Start the work with |
+|---|---|---|
+| `./cell.sh cell` | One mobile robot and one line | `./cell.sh behavior` |
+| `./cell.sh station` | Only the line, the shelf is already there | `./cell.sh behavior tree:=Station` |
+| `./cell.sh storing` | Only the storing arm, with six bins in the lanes | `./cell.sh behavior tree:=StoringStation line:=storing` |
 
-The tree is in [cell.xml](src/cell_behavior/trees/cell.xml). In short:
+`./cell.sh compile` builds only the ROS packages after a change, and `./cell.sh test` runs all tests. Start a scene again
+before you run its work a second time.
+
+## The way of a bin
 
 ```text
-BringShelf
-for each slot:
-    TakeBin -> PlaceBin -> RunConveyor until "sorting"
-    repeat: FindCube -> SortCube     until the camera sees no cube
-    RunConveyor until "exit"
+ stock shelf --AMR--> line 1: bin arm -> camera + sorting arm --+
+                                                                 merge -> colour camera -> separator -> 3 lanes
+ stock shelf --AMR--> line 2: bin arm -> camera + sorting arm --+                                         |
+                                                                                                         v
+                       other side of the warehouse <--AMR-- shelf <--------------------------------- storing arm
 ```
 
-Each node calls one ROS action and returns `RUNNING` until the result is there, so a tick never waits. Only `BringShelf`
-works with topics. Every node writes an error code to the blackboard, and the tree decides what it means:
+## The behavior trees
+
+Each line and the storing arm run their own tree from [cell.xml](src/cell_behavior/trees/cell.xml). They do not talk to
+each other. They only order transports from the same fleet control. In short:
+
+```text
+Line                                               Store
+MoveShelf stock -> line                            for each place on the other side:
+for each slot:                                         WaitForShelf, FindShelf
+    TakeBin -> PlaceBin                                repeat: FindBin -> PickBin -> ChooseSlot -> StoreBin
+    RunConveyor until "sorting"                            until the shelf is full, or no bin comes any more
+    repeat: FindCube -> SortCube                       MoveShelf storing -> other side
+        until the bin has only one colour
+    RunConveyor until "exit"
+MoveShelf line -> storing
+```
+
+Most nodes call one ROS action and return `RUNNING` until the result is there, so a tick never waits. Every node writes an
+error code to the blackboard, and the tree decides what it means:
 
 | Error | What the tree does |
 |---|---|
 | `NO_CONTACT` from `TakeBin` | The slot is empty. Go on with the next one |
 | `NO_PATH` from `TakeBin` | The bin is still in its slot, and the planner is random. Try once more |
-| `NO_CUBE` from `FindCube` | The bin is empty. This is how the loop ends |
+| `NO_CUBE` from `FindCube` | The bin is empty, or has only one colour. This is how the loop ends |
+| `FULL` from `ChooseSlot`, `NO_BIN` from `FindBin` | The shelf is full, or no more bins come. Send the shelf away |
 | Any other error with a cube | Look again, up to three times |
 | Any other error with a bin | Stop. Somebody has to look at it |
 
 ## Tested
 
-- The whole cell with all six bins: the 14 cubes ended in the right boxes. The video shows this run.
-- The small scene without the mobile robot, three times with different cubes: all 18 bins and 46 cubes were right.
+- The whole warehouse with 12 bins and 33 cubes, about 24 minutes of simulated time in 15 minutes on a laptop. All bins
+  ended in two full shelves, each bin with cubes of one colour, and the 13 other cubes in the right boxes. The robots drove
+  six orders. The video shows this run.
+- The storing arm alone, five times with different cubes and places of the shelf: all 30 bins were stored, and the shelf
+  moved less than 1 cm.
+- The mobile robots alone with four orders, three times. The conveyor network with four different mixes of bins, and one
+  line with its mobile robot.
+- One line without a mobile robot, 20 times with different cubes and two bins each: all 20 runs were right, with 40 bins
+  and 116 cubes. In each run, the arm also looked into a slot that was already empty, and the tree went on.
 - Errors: an empty slot, a bin that falls off, a wrong pose of the shelf, and a place where the bin would hit the
   conveyor.
-- Reach of the arm for every slot, if the shelf stands up to 2 cm and 1 degree away from its goal. This was only
-  calculated.
 
-These are single runs, not a success rate.
+Only the 20 runs of one line say something about the success rate. The others are one to five runs each. Long runs were
+worth it, they showed three faults. The corrections of the SLAM map took longer and longer, until Nav2 gave up. The
+storing arm still saw the bins of the first shelf when the second one was there. And Nav2 looks only every three seconds
+of real time which points of the road a robot has passed. When the simulation ran at twice the normal speed, the robots
+turned around for points that they had already left behind.
 
 The system tests compare the result with the true positions in the simulation. The cell itself does not know these.
 
@@ -70,18 +99,40 @@ The system tests compare the result with the true positions in the simulation. T
 | Package | Content |
 |---|---|
 | `isaacimi/` | The simulator: MuJoCo, USD scenes, robots with ROS 2 plugins, and the mobile robot with SLAM and Nav2. Its branch `fixed-arms` adds arms, suction cups, conveyor belts, light barriers and a depth camera |
-| `src/cell_description` | URDF files of both arms and the conveyor, the scenes, and the keep-out map |
-| `src/cell_interfaces` | The five actions and their error codes |
+| `src/cell_description` | URDF files of the arms and conveyors, the scenes and the programs that write them, the textures, and the keep-out maps |
+| `src/cell_interfaces` | The actions, messages and error codes |
+| `src/fleet_control` | Python: scheduler, road zones, and `move_shelf` for each mobile robot |
 | `src/cell_behavior` | C++: the nodes of the tree, and the program that runs it |
 | `src/arm_control` | C++ library for an arm with a suction gripper: motions with MoveIt, action servers, stop on contact or loss |
-| `src/bin_handling` | C++: `take_bin` and `place_bin` for the UR10e |
-| `src/conveyor_control` | C++: `run_conveyor`, with light barriers |
-| `src/cube_sorting` | Python: `find_cube` with OpenCV. C++: `sort_cube` for the UR5e |
+| `src/bin_handling` | C++: `take_bin`, `place_bin`, `pick_bin` and `store_bin` for the UR10e. Python: `find_bin` and `find_shelf` with the cameras above |
+| `src/conveyor_control` | C++: `run_conveyor` for a line, and the control of the conveyor network |
+| `src/cube_sorting` | Python: `find_cube` and the colour of a bin with OpenCV. C++: `sort_cube` for the UR5e |
 | `src/cell_bringup` | Launch files and system tests |
 
 The simulator, the controllers and MoveIt all read the same URDF files.
 
 ## How it works
+
+**Traffic of the mobile robots.** Their road is a ring with one direction, divided into zones. Only one robot may be in a
+zone, like trains on a track. A robot reserves the next zone before it enters, and waits at the end of its own zone until
+it is free. As there are more zones than robots, they cannot block each other for ever. In addition, Nav2 sees the other
+robot with the lidar. SLAM does not get to see it, because it would draw the robot into the map as a wall. The scheduler
+gives the oldest order that can start to the closest free robot. An order starts only when its shelf is there and its
+goal is free.
+
+**Conveyor network.** 31 belts, each with a light barrier and room for one bin. A bin only moves on when the next belt is
+empty and reserved for it. So bins never touch, and they queue on their own. The merge works like a crossing with a
+traffic light: if bins wait on both sides, the sides take turns, and a lamp on each side shows green or red. If a bin
+does not arrive in time, the network stops and reports where it is stuck. The rules are in a C++ class without ROS, which
+has its own tests.
+
+**One colour for each bin.** The bins start with mixed cubes. The camera counts them, and the arm takes out all colours
+except the most frequent one. The cubes in the boxes are not used to fill up other bins.
+
+**Storing.** A bin has less than 1 cm of space on each side in the lowest level. So a camera above the shelf measures
+where its frame really is, to about 1 mm. The arm pushes the bin in straight, between the front posts, then moves it to
+the side and puts it down. A bin only counts as arrived when two pictures in a row show it at the same place. Every
+colour has its own level as long as there is space.
 
 **Shelf.** The mobile robot (Evorobot) finds the shelf with its lidar, drives below it, lifts it and brings it to the
 arm. After it has put the shelf down, the lidar measures where the shelf really is, and the arm uses this pose. The shelf
@@ -92,9 +143,10 @@ neighbour, turns it straight and pulls it out. This is needed because some bins 
 corner behind a leg of the shelf. With a bin, a free plan would tip it over, so the arm carries it along a fixed route and
 turns it only to the left and right. MoveIt checks every step for collisions.
 
-**Conveyor.** Two belts in a row. A bin stops at the sorting place when it blocks the first light barrier. The second
-light barrier says that it has left. The third one is at the end and reports that the conveyor is full. The node works
-like a PLC: every 20 ms it reads the light barriers and sets the speed of the belts.
+**Conveyor of a line.** Two belts in a row in the small scenes, one in the warehouse. A bin stops at the sorting place
+when it blocks the first light barrier. The second light barrier says that it has left. The third one is at the end and
+reports that the conveyor is full. The node works like a PLC: every 20 ms it reads the light barriers and sets the speed
+of the belts.
 
 **Cubes.** Their places, angles and colours are random. The camera above the sorting place gives a colour and a depth
 picture. `find_cube` first keeps the pixels of one colour at the height of the top sides. Then it looks for the best place
@@ -105,6 +157,11 @@ cube. After each cube the camera looks again, because the others may have moved.
 shortest of four plans is used. There is nothing between the bin and the boxes, so the UR5e uses PTP motions of the Pilz
 planner, which are always the same.
 
+**Textures.** All images are drawn by a program, [make_textures.py](src/cell_description/scripts/make_textures.py), and
+[textures.yaml](src/cell_description/textures/textures.yaml) says which material gets which one. They change only the
+pictures: the physics is exactly the same with and without them, and so are the distances that the lidar and the depth
+cameras measure.
+
 The suction is a real force in the simulation, not a fixed connection. A bin that is too heavy or gets stuck falls off.
 
 ## Limits
@@ -114,17 +171,21 @@ The suction is a real force in the simulation, not a fixed connection. A bin tha
 - The arm always sees the same side of the shelf, because the robot starts on the right of it. The other side has not been
   measured.
 - The gripper only reports that it holds something, not what.
+- The cup of the sorting arm sometimes touches the rim of a bin. The arm then stops, and the tree tries again.
 - `sort_cube` counts the cubes in each box to find the next free place. It starts again at zero when the node restarts.
 - The mobile robot cannot cancel a job. If the tree stops, the robot finishes its way.
-- The conveyor is controlled by a ROS node, not by a real PLC.
+- The conveyors are controlled by ROS nodes, not by a real PLC.
+- The first shelf at the storing arm has to be empty. Full lanes stop the lines until it takes bins away.
+- Two mobile robots and two lines were tested. More of them need new places in
+  [warehouse.yaml](src/fleet_control/config/warehouse.yaml) and [network.yaml](src/conveyor_control/config/network.yaml).
 - Nothing has been tested on real hardware.
 
 ## Next steps
 
 1. Success rate and cycle time over many runs, with planned failures
-2. A PLC program for the conveyor instead of the ROS node
-3. Work at the same time: the next bin can already come while the cubes are sorted
-4. Empty bins go back into the shelf
+2. A PLC program for the conveyors instead of the ROS nodes
+3. Work at the same time in a line: the next bin can already come while the cubes are sorted
+4. Fill up the bins with the cubes from the boxes
 
 ## License
 

@@ -1,0 +1,6 @@
+# A mobile robot has to own a section of the road before it drives in. It gives it back when it has left.
+string robot
+string zone
+bool reserve   # false: give it back
+---
+bool granted   # false: somebody else is there. Ask again.

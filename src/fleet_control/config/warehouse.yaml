@@ -1,0 +1,40 @@
+# The road of the mobile robots, and the places of the shelves. All positions are in the map, in metres and degrees.
+#
+# The road is a ring with one direction. It is divided into zones, and only one robot may be in a zone. A robot waits at
+# the last point of its zone until the next one is free. Every shelf place belongs to the zone from which it is reached.
+# Robots park beside the ring. So there is always a free zone somewhere, and nobody can block each other for ever.
+road:   # point: [x, y, zone]
+  south_east: [6.0, -7.2, south_east]
+  gate: [8.3, -5.6, east]
+  yard: [8.3, -2.77, east]
+  stock: [8.3, 0.23, east]
+  line2: [8.3, 2.2, line2]
+  line1: [5.18, 2.2, line1]
+  aisle_north: [1.2, 2.2, aisle]
+  aisle_south: [1.2, -4.0, aisle]
+  passage: [-0.6, -5.4, passage]
+  west_south: [-2.6, -4.2, west]
+  west_north: [-2.6, 5.2, west]
+  storing: [-5.0, 7.0, storing]
+  full_north: [-5.4, 4.2, full]
+  full_south: [-5.4, -4.4, full]
+  south_west: [-3.0, -7.2, south_west]
+
+# x, y, yaw   of the shelf
+# road        point of the road from which it is reached
+# heading     of the robot below the shelf. It drives in forwards, so it comes from the opposite side.
+# distance    from the shelf, where the robot stops to look at it (default 1.2)
+# side        where a robot that carries a shelf turns off the road, if that is not in front of the shelf: [x, y]
+places:
+  stock1: {x: 4.56, y: -2.78, yaw: 0, road: yard, heading: 180}
+  stock2: {x: 6.80, y: 0.24, yaw: 0, road: stock, heading: 180}
+  line1: {x: 3.98, y: 4.0, yaw: 0, road: line1, heading: 180}
+  line2: {x: 7.78, y: 4.0, yaw: 0, road: line2, heading: 180, distance: 0.9, side: [7.78, 2.4]}
+  storing: {x: -5.015, y: 9.14, yaw: -90, road: storing, heading: 90}
+  full1: {x: -7.2, y: 2.0, yaw: 0, road: full_north, heading: 180}
+  full2: {x: -7.2, y: 0.0, yaw: 0, road: full_north, heading: 180}
+
+# Where robots wait for work, and the point where they enter the road
+homes:
+  amr1: {x: 5.4, y: -5.2, yaw: 0, road: gate}
+  amr2: {x: 3.6, y: -5.2, yaw: 0, road: gate}

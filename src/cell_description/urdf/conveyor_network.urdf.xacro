@@ -1,0 +1,132 @@
+<?xml version="1.0"?>
+<!-- The belts between the sorting lines and the storing arm. All zones come from network.yaml in conveyor_control.
+     The origin is the origin of the map. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="conveyor_network">
+  <xacro:arg name="network" default=""/>
+  <xacro:property name="settings" value="${xacro.load_yaml(xacro.arg('network'))['/**']['ros__parameters']}"/>
+  <xacro:property name="top" value="0.75"/>
+  <xacro:property name="bin_length" value="0.6"/>  <!-- along y of the map -->
+  <xacro:property name="bin_width" value="0.4"/>
+  <!-- The belts still move a little after a light barrier was interrupted -->
+  <xacro:property name="overrun" value="0.06"/>
+
+  <xacro:macro name="box" params="xyz size color">
+    <visual>
+      <origin xyz="${xyz}"/>
+      <geometry><box size="${size}"/></geometry>
+      <material name="${color}"/>
+    </visual>
+    <collision>
+      <origin xyz="${xyz}"/>
+      <geometry><box size="${size}"/></geometry>
+    </collision>
+  </xacro:macro>
+  <material name="frame"><color rgba="0.55 0.60 0.66 1"/></material>
+  <material name="rubber"><color rgba="0.13 0.14 0.15 1"/></material>
+  <material name="rollers"><color rgba="0.30 0.33 0.38 1"/></material>
+  <material name="sensor"><color rgba="0.95 0.75 0.10 1"/></material>
+  <material name="blue"><color rgba="0.05 0.2 0.85 1"/></material>
+  <material name="green"><color rgba="0.05 0.6 0.15 1"/></material>
+  <material name="yellow"><color rgba="0.95 0.8 0.05 1"/></material>
+  <material name="off"><color rgba="0.25 0.25 0.25 1"/></material>
+
+  <link name="network">
+    <!-- Camera mast at the scan zone. The end of the arm is above the middle of a waiting bin. -->
+    <xacro:property name="scan" value="${settings['zones'][settings['scan_zone']]}"/>
+    <xacro:property name="scan_x" value="${scan['x'] - scan['length']/2 + 0.08 + bin_width/2}"/>
+    <xacro:box xyz="${scan_x} ${scan['y'] + 0.55} 1.1" size="0.06 0.06 2.2" color="frame"/>
+    <xacro:box xyz="${scan_x} ${scan['y'] + 0.27} 2.2" size="0.06 0.60 0.06" color="frame"/>
+    <xacro:box xyz="${scan_x} ${scan['y']} 2.15" size="0.10 0.06 0.06" color="frame"/>
+    <!-- Coloured signs at the ends of the lanes -->
+    <xacro:macro name="sign" params="zone color">
+      <xacro:property name="lane" value="${settings['zones'][zone]}"/>
+      <xacro:box xyz="${lane['x']} ${lane['y'] - lane['length']/2 - 0.01} 0.60" size="0.30 0.02 0.12" color="${color}"/>
+    </xacro:macro>
+    <xacro:sign zone="blue_d" color="blue"/>
+    <xacro:sign zone="green_d" color="green"/>
+    <xacro:sign zone="yellow_d" color="yellow"/>
+  </link>
+  <link name="scan_camera"/>  <!-- z points down along the view, x along the long side of the bins -->
+  <joint name="scan_camera_joint" type="fixed">
+    <parent link="network"/>
+    <child link="scan_camera"/>
+    <origin xyz="${scan_x} ${scan['y']} 2.1" rpy="${pi} 0 ${pi/2}"/>
+  </joint>
+
+  <!-- A belt moves bins along its x axis, and a module also along its y axis -->
+  <xacro:macro name="zone" params="name">
+    <xacro:property name="z" value="${settings['zones'][name]}"/>
+    <xacro:property name="module" value="${z.get('module', False)}"/>
+    <link name="${name}">
+      <xacro:box xyz="0 0 0" size="${z['length'] - 0.01} ${z['width']} 0.08" color="${'rollers' if module else 'rubber'}"/>
+      <xacro:box xyz="0 0 -0.37" size="0.06 ${z['width'] - 0.1} 0.66" color="frame"/>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="network"/>
+      <child link="${name}"/>
+      <origin xyz="${z['x']} ${z['y']} ${top - 0.04}" rpy="0 0 ${radians(z['yaw'])}"/>
+    </joint>
+    <belt link="${name}"/>  <!-- read by the isaacimi simulator -->
+    <xacro:if value="${module}">
+      <!-- The sensors of a module look up between the rollers, because the bins also pass at the sides -->
+      <xacro:sensor name="stop_${name}" zone="${name}" xyz="${bin_width/2 - overrun} 0 0.042" rpy="0 ${-pi/2} 0"/>
+      <xacro:if value="${'side_stop' in z}">
+        <xacro:sensor name="side_${name}" zone="${name}"
+          xyz="0 ${z['side_stop'] * (bin_length/2 - overrun)} 0.042" rpy="0 ${-pi/2} 0"/>
+      </xacro:if>
+    </xacro:if>
+    <xacro:unless value="${module}">
+      <xacro:sensor name="stop_${name}" zone="${name}" xyz="${z['length']/2 - 0.14} ${-z['width']/2 - 0.04} 0.14"
+        rpy="0 0 ${pi/2}" post="true"/>
+    </xacro:unless>
+  </xacro:macro>
+
+  <!-- The light beam starts here and points along x -->
+  <xacro:macro name="sensor" params="name zone xyz rpy post:=false">
+    <link name="${name}">
+      <xacro:if value="${post}">
+        <xacro:box xyz="-0.01 0 -0.05" size="0.02 0.04 0.20" color="sensor"/>
+      </xacro:if>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="${zone}"/>
+      <child link="${name}"/>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="zones" params="names">
+    <xacro:if value="${names}">
+      <xacro:zone name="${names[0]}"/>
+      <xacro:zones names="${names[1:]}"/>
+    </xacro:if>
+  </xacro:macro>
+  <xacro:zones names="${settings['zone_names']}"/>
+
+  <!-- A traffic light stands on the left of the place where the bin waits -->
+  <xacro:macro name="light" params="zone">
+    <xacro:property name="z" value="${settings['zones'][zone]}"/>
+    <link name="light_${zone}">
+      <xacro:box xyz="0 0 1.30" size="0.10 0.10 0.16" color="off"/>
+    </link>
+    <joint name="light_${zone}_joint" type="fixed">
+      <parent link="${zone}"/>
+      <child link="light_${zone}"/>
+      <origin xyz="${z['length']/2 - 0.45} ${z['width']/2 + 0.10} ${0.04 - top}"/>
+    </joint>
+    <link name="post_${zone}">
+      <xacro:box xyz="0 0 0.61" size="0.04 0.04 1.22" color="frame"/>
+    </link>
+    <joint name="post_${zone}_joint" type="fixed">
+      <parent link="light_${zone}"/>
+      <child link="post_${zone}"/>
+    </joint>
+  </xacro:macro>
+  <xacro:macro name="lights" params="names">
+    <xacro:if value="${names}">
+      <xacro:light zone="${names[0]}"/>
+      <xacro:lights names="${names[1:]}"/>
+    </xacro:if>
+  </xacro:macro>
+  <xacro:lights names="${settings['lights']}"/>
+</robot>

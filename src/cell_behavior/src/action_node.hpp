@@ -14,8 +14,9 @@
 
 inline std::string error_name(uint8_t value)
 {
-  static const std::array<const char *, 10> names{
-    "NONE", "INVALID_GOAL", "NO_PATH", "MOTION_FAILED", "NO_CONTACT", "LOST", "NO_CUBE", "NO_PICTURE", "TIMEOUT", "FULL"};
+  static const std::array<const char *, 12> names{
+    "NONE", "INVALID_GOAL", "NO_PATH", "MOTION_FAILED", "NO_CONTACT", "LOST", "NO_CUBE", "NO_PICTURE", "TIMEOUT", "FULL",
+    "NO_BIN", "NO_SHELF"};
   return value < names.size() ? names[value] : "UNKNOWN";
 }
 

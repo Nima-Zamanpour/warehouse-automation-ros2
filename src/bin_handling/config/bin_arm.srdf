@@ -12,6 +12,16 @@
     <joint name="wrist_3_joint" value="0"/>
   </group_state>
 
+  <!-- The same, but it looks at the conveyor behind it -->
+  <group_state name="turned" group="arm">
+    <joint name="shoulder_pan_joint" value="3.1416"/>
+    <joint name="shoulder_lift_joint" value="-2.0"/>
+    <joint name="elbow_joint" value="2.2"/>
+    <joint name="wrist_1_joint" value="-0.2"/>
+    <joint name="wrist_2_joint" value="1.5708"/>
+    <joint name="wrist_3_joint" value="0"/>
+  </group_state>
+
   <disable_collisions link1="pedestal" link2="base_link_inertia" reason="Adjacent"/>
   <disable_collisions link1="pedestal" link2="shoulder_link" reason="Never"/>
   <disable_collisions link1="base_link_inertia" link2="shoulder_link" reason="Adjacent"/>

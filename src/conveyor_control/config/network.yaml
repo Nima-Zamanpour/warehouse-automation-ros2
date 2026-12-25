@@ -1,0 +1,67 @@
+# The conveyor network between the sorting lines and the storing arm: two lines merge into one belt, and a separator
+# sends every bin into the lane of its colour. The 3D model (conveyor_network.urdf.xacro) and the program
+# (network_node.cpp) both read this file.
+#
+# A zone is one belt with room for one bin. Bins always keep their direction: their long side is parallel to y.
+#   x, y, yaw   middle and direction of the belt in the map
+#   module      it can move bins forwards and sideways, like a sorting module with swivelling rollers
+#   side_stop   bins also come from the side: they stop at the left (1) or right (-1) edge, seen along yaw
+/**:
+  ros__parameters:
+    zone_names: [line1_a, line1_b, line1_c, line1_d, line2_a, line2_b, line2_c, line2_d,
+                 corner, main_a, main_b, merge, main_c, main_d, scan, main_e,
+                 to_blue, to_green, to_yellow,
+                 blue_a, blue_b, blue_c, blue_d, green_a, green_b, green_c, green_d,
+                 yellow_a, yellow_b, yellow_c, yellow_d]
+    zones:
+      line1_a: {x: 2.5, y: 7.975, yaw: 90.0, length: 1.85, width: 0.5}
+      line1_b: {x: 2.5, y: 9.825, yaw: 90.0, length: 1.85, width: 0.5}
+      line1_c: {x: 2.5, y: 11.675, yaw: 90.0, length: 1.85, width: 0.5}
+      line1_d: {x: 2.5, y: 13.525, yaw: 90.0, length: 1.85, width: 0.5}
+      line2_a: {x: 6.3, y: 7.975, yaw: 90.0, length: 1.85, width: 0.5}
+      line2_b: {x: 6.3, y: 9.825, yaw: 90.0, length: 1.85, width: 0.5}
+      line2_c: {x: 6.3, y: 11.675, yaw: 90.0, length: 1.85, width: 0.5}
+      line2_d: {x: 6.3, y: 13.525, yaw: 90.0, length: 1.85, width: 0.5}
+
+      corner: {x: 6.3, y: 14.8, yaw: 180.0, length: 0.66, width: 0.7, module: true, side_stop: -1.0}
+      main_a: {x: 5.185, y: 14.8, yaw: 180.0, length: 1.57, width: 0.7}
+      main_b: {x: 3.615, y: 14.8, yaw: 180.0, length: 1.57, width: 0.7}
+      merge: {x: 2.5, y: 14.8, yaw: 180.0, length: 0.66, width: 0.7, module: true, side_stop: -1.0}
+      main_c: {x: 1.395, y: 14.8, yaw: 180.0, length: 1.55, width: 0.7}
+      main_d: {x: -0.155, y: 14.8, yaw: 180.0, length: 1.55, width: 0.7}
+      scan: {x: -1.705, y: 14.8, yaw: 180.0, length: 1.55, width: 0.7}
+      main_e: {x: -3.2525, y: 14.8, yaw: 180.0, length: 1.545, width: 0.7}
+
+      to_blue: {x: -4.35, y: 14.8, yaw: 180.0, length: 0.65, width: 0.7, module: true}
+      to_green: {x: -5.0, y: 14.8, yaw: 180.0, length: 0.65, width: 0.7, module: true}
+      to_yellow: {x: -5.65, y: 14.8, yaw: 180.0, length: 0.65, width: 0.7, module: true}
+      blue_a: {x: -4.35, y: 14.045, yaw: -90.0, length: 0.81, width: 0.5}
+      blue_b: {x: -4.35, y: 13.235, yaw: -90.0, length: 0.81, width: 0.5}
+      blue_c: {x: -4.35, y: 12.425, yaw: -90.0, length: 0.81, width: 0.5}
+      blue_d: {x: -4.35, y: 11.615, yaw: -90.0, length: 0.81, width: 0.5}
+      green_a: {x: -5.0, y: 14.045, yaw: -90.0, length: 0.81, width: 0.5}
+      green_b: {x: -5.0, y: 13.235, yaw: -90.0, length: 0.81, width: 0.5}
+      green_c: {x: -5.0, y: 12.425, yaw: -90.0, length: 0.81, width: 0.5}
+      green_d: {x: -5.0, y: 11.615, yaw: -90.0, length: 0.81, width: 0.5}
+      yellow_a: {x: -5.65, y: 14.045, yaw: -90.0, length: 0.81, width: 0.5}
+      yellow_b: {x: -5.65, y: 13.235, yaw: -90.0, length: 0.81, width: 0.5}
+      yellow_c: {x: -5.65, y: 12.425, yaw: -90.0, length: 0.81, width: 0.5}
+      yellow_d: {x: -5.65, y: 11.615, yaw: -90.0, length: 0.81, width: 0.5}
+
+    # Where a bin can go next. A colour means: only bins of this colour. The first link that fits counts.
+    # "line1" and "line2" are the sorting lines, which hand their bins over.
+    links:
+      - line1 > line1_a > line1_b > line1_c > line1_d > merge
+      - line2 > line2_a > line2_b > line2_c > line2_d > corner > main_a > main_b > merge
+      - merge > main_c > main_d > scan > main_e > to_blue
+      - to_blue > blue_a blue
+      - to_blue > to_green > green_a green
+      - to_green > to_yellow > yellow_a
+      - blue_a > blue_b > blue_c > blue_d
+      - green_a > green_b > green_c > green_d
+      - yellow_a > yellow_b > yellow_c > yellow_d
+
+    # A camera looks into the bin here. The bin waits until its colour is known.
+    scan_zone: scan
+    # Traffic lights in front of the merge, by the zone that waits there
+    lights: [line1_d, main_b]

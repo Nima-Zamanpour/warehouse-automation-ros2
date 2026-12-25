@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<!-- A camera on a mast that looks straight down. The origin is on the floor below the camera. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="camera_mast">
+  <xacro:property name="height" value="2.90"/>   <!-- of the camera, as in storing.launch.py -->
+  <xacro:property name="boom" value="1.40"/>     <!-- the mast stands at x = -boom -->
+
+  <xacro:macro name="part" params="xyz size color">
+    <visual>
+      <origin xyz="${xyz}"/>
+      <geometry><box size="${size}"/></geometry>
+      <material name="${color}_${xyz}"><color rgba="0.55 0.62 0.70 1"/></material>
+    </visual>
+    <collision>
+      <origin xyz="${xyz}"/>
+      <geometry><box size="${size}"/></geometry>
+    </collision>
+  </xacro:macro>
+
+  <link name="mast">
+    <xacro:part xyz="${-boom} 0 ${height/2 + 0.05}" size="0.08 0.08 ${height + 0.1}" color="mast"/>
+    <xacro:part xyz="${-boom/2} 0 ${height + 0.13}" size="${boom + 0.08} 0.06 0.06" color="boom"/>
+    <xacro:part xyz="0 0 ${height + 0.06}" size="0.10 0.10 0.10" color="camera"/>
+    <inertial>
+      <origin xyz="${-boom} 0 1"/>
+      <mass value="30"/>
+      <inertia ixx="5" iyy="5" izz="1" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+  <link name="camera"/>
+  <joint name="camera_joint" type="fixed">
+    <parent link="mast"/>
+    <child link="camera"/>
+    <origin xyz="0 0 ${height}" rpy="${pi} 0 0"/>
+  </joint>
+</robot>

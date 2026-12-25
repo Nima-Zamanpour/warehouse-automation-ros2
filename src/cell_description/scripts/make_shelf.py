@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Writes the shelves of isaacimi with open bins, and with cubes at random places in the bins of the single shelf.
+"""Writes the shelves of isaacimi with open bins, and with cubes at random places in the bins of some shelves.
 
 isaacimi treats the bins as solid boxes. That is enough to move them, but nothing can lie inside.
 
-    make_shelf.py cell_shelf.usda [--seed 1] [--shelves one]
+    make_shelf.py cell_shelf.usda [--seed 1] [--shelves one] [--second]
+
+--second replaces the last shelf of the row by a copy of the single one, as they have slightly different shapes.
 """
 
 import argparse
@@ -16,6 +18,7 @@ from pxr import Gf, Usd, UsdGeom, UsdPhysics
 SOURCE = Path(__file__).resolve().parents[3] / "isaacimi" / "examples" / "environments" / "shelf_group_light.usda"
 SHELF = "/Root/shelf_group/shelf_with_bins_04/shelf_with_bins"
 OTHER_SHELVES = ["shelf_with_bins", *(f"shelf_with_bins_0{i}" for i in (1, 2, 3, 5))]
+SECOND_SHELF, SECOND_OFFSET = "/Root/second/shelf", (2.24, 3.02)  # m, from the single shelf
 BINS = ["euro_bin", *(f"euro_bin_0{i}" for i in range(1, 6))]
 
 # A bin in the frame of its mesh, in millimetres
@@ -68,11 +71,23 @@ def add_cube(stage, path: str, pose: Gf.Matrix4d, color) -> None:
     UsdPhysics.CollisionAPI.Apply(cube.GetPrim())
 
 
+def add_second_shelf(stage) -> None:
+    stage.GetPrimAtPath("/Root/shelf_group/shelf_with_bins_05").SetActive(False)
+    original = stage.GetPrimAtPath(SHELF).GetParent()
+    outer = UsdGeom.Xform.Define(stage, Path(SECOND_SHELF).parent.as_posix())
+    copy = stage.DefinePrim(SECOND_SHELF)
+    copy.GetReferences().AddReference(str(SOURCE), str(original.GetPath()))
+    cache = UsdGeom.XformCache()
+    goal = cache.GetLocalToWorldTransform(original) * Gf.Matrix4d().SetTranslate(Gf.Vec3d(*SECOND_OFFSET, 0))
+    outer.AddTransformOp().Set(cache.GetLocalToWorldTransform(copy).GetInverse() * goal)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--shelves", choices=["all", "one"], default="all", help="one: without the five in a row")
+    parser.add_argument("--second", action="store_true", help="a second filled shelf, at the end of the row")
     arguments = parser.parse_args()
     rng = random.Random(arguments.seed)
 
@@ -91,8 +106,13 @@ def main() -> None:
     cache = UsdGeom.XformCache()
     to_root = cache.GetLocalToWorldTransform(root).GetInverse()
     number = 0
-    for name in BINS:
-        mesh = stage.GetPrimAtPath(f"{SHELF}/{name}/euro_bin/node_/mesh_")
+    shelves = [SHELF]
+    if arguments.second:
+        add_second_shelf(stage)
+        shelves.append(f"{SECOND_SHELF}/shelf_with_bins")
+        cache.Clear()
+    for name in [f"{shelf}/{name}" for shelf in shelves for name in BINS]:
+        mesh = stage.GetPrimAtPath(f"{name}/euro_bin/node_/mesh_")
         open_bin(stage, mesh)
         frame = cache.GetLocalToWorldTransform(mesh) * to_root
         for x, y, angle in random_places(rng, rng.randint(2, 4)):

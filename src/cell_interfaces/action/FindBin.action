@@ -1,0 +1,7 @@
+# Look for a bin at the end of the lanes. If there is none, wait for one.
+float32 patience   # s
+---
+geometry_msgs/PoseStamped bin   # centre of its bottom, x points away from the arm
+string color                    # of its lane
+ErrorCode error
+---

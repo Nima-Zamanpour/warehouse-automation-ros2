@@ -1,0 +1,7 @@
+# Put the bin that the arm is holding into a shelf.
+geometry_msgs/PoseStamped shelf   # as in TakeBin. A pose with a new time stamp means: this is another, empty shelf.
+string slot
+---
+ErrorCode error
+---
+string phase

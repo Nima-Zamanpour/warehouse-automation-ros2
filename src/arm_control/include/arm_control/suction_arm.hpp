@@ -11,6 +11,7 @@
 #include <Eigen/Geometry>
 #include <moveit/move_group_interface/move_group_interface.hpp>
 #include <moveit/planning_scene_interface/planning_scene_interface.hpp>
+#include <moveit_msgs/srv/get_state_validity.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_action/rclcpp_action.hpp>
 #include <std_msgs/msg/bool.hpp>
@@ -35,8 +36,7 @@ struct Canceled {};
 
 struct Settings
 {
-  std::string move_group_namespace;  // empty if there is none
-  std::string gripper_namespace;     // of the topics of the simulated or real gripper
+  std::string gripper_namespace;     // of the topics of the simulated or real gripper, inside the one of the node
   std::string tcp;                   // link at the tip of the gripper
   std::string pipeline, planner;     // of MoveIt, for the empty arm
   int plans;                         // the shortest one is used
@@ -91,6 +91,7 @@ private:
   template <typename Action>
   void run(const std::function<void(Goal<Action> &)> & work, const std::shared_ptr<Goal<Action>> & goal);
 
+  std::string what_blocks(const std::vector<geometry_msgs::msg::Pose> & waypoints);
   void add_obstacles();
   void start_from_here();
   void plan_and_execute(Watch watch);
@@ -102,6 +103,7 @@ private:
   Settings settings_;
   tf2_ros::Buffer tf_buffer_;
   tf2_ros::TransformListener tf_listener_;
+  rclcpp::Client<moveit_msgs::srv::GetStateValidity>::SharedPtr validity_;
   rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr suction_;
   rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr holding_subscription_;
 

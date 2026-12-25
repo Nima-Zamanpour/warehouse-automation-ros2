@@ -14,6 +14,16 @@ using namespace std::chrono_literals;
 
 namespace arm_control
 {
+namespace
+{
+// MoveIt runs in the namespace of the node. It does not find that out by itself.
+std::string namespace_of(const rclcpp::Node & node)
+{
+  const std::string name = node.get_namespace();
+  return name == "/" ? "" : name;
+}
+}  // namespace
+
 Isometry3d transform(const Vector3d & position, double yaw)
 {
   return Eigen::Translation3d(position) * Eigen::AngleAxisd(yaw, Vector3d::UnitZ());
@@ -41,8 +51,8 @@ void add_box(moveit_msgs::msg::CollisionObject & object, const Isometry3d & pose
 SuctionArm::SuctionArm(const rclcpp::Node::SharedPtr & node, const Settings & settings)
 : node_(node),
   arm_(node, moveit::planning_interface::MoveGroupInterface::Options(
-    "arm", "robot_description", settings.move_group_namespace)),
-  scene_(settings.move_group_namespace),
+    "arm", "robot_description", namespace_of(*node))),
+  scene_(namespace_of(*node)),
   settings_(settings),
   tf_buffer_(node->get_clock()),
   tf_listener_(tf_buffer_)
@@ -55,9 +65,11 @@ SuctionArm::SuctionArm(const rclcpp::Node::SharedPtr & node, const Settings & se
   arm_.setMaxAccelerationScalingFactor(0.4);
   add_obstacles();
 
-  suction_ = node_->create_client<std_srvs::srv::SetBool>(settings.gripper_namespace + "/suction");
+  const std::string gripper = settings.gripper_namespace.empty() ? "" : settings.gripper_namespace + "/";
+  validity_ = node_->create_client<moveit_msgs::srv::GetStateValidity>("check_state_validity");
+  suction_ = node_->create_client<std_srvs::srv::SetBool>(gripper + "suction");
   holding_subscription_ = node_->create_subscription<std_msgs::msg::Bool>(
-    settings.gripper_namespace + "/holding", 1,
+    gripper + "holding", 1,
     [this](const std_msgs::msg::Bool & message) { on_holding(message.data); });
 }
 
@@ -140,9 +152,33 @@ void SuctionArm::go_straight(const std::vector<Isometry3d> & tools, double speed
   const double done = arm_.computeCartesianPath(waypoints, 0.01, trajectory, true);
   if (done < 0.999) {
     throw Failure(
-      ErrorCode::NO_PATH, "Only " + std::to_string(static_cast<int>(100 * done)) + " % of the straight way is free");
+      ErrorCode::NO_PATH, "Only " + std::to_string(static_cast<int>(100 * done)) + " % of the straight way is free: " +
+        what_blocks(waypoints));
   }
   execute(trajectory, speed, watch);
+}
+
+// Follows the way again without regard to obstacles, and looks for the first contact
+std::string SuctionArm::what_blocks(const std::vector<geometry_msgs::msg::Pose> & waypoints)
+{
+  moveit_msgs::msg::RobotTrajectory trajectory;
+  const double done = arm_.computeCartesianPath(waypoints, 0.01, trajectory, false);
+  for (const auto & point : trajectory.joint_trajectory.points) {
+    auto request = std::make_shared<moveit_msgs::srv::GetStateValidity::Request>();
+    request->group_name = "arm";
+    request->robot_state.is_diff = true;
+    request->robot_state.joint_state.name = trajectory.joint_trajectory.joint_names;
+    request->robot_state.joint_state.position = point.positions;
+    auto answer = validity_->async_send_request(request);
+    if (answer.wait_for(1s) != std::future_status::ready) {
+      return "MoveIt does not say why";
+    }
+    const auto result = answer.get();
+    if (!result->valid && !result->contacts.empty()) {
+      return result->contacts[0].contact_body_1 + " would touch " + result->contacts[0].contact_body_2;
+    }
+  }
+  return "the arm cannot reach further than " + std::to_string(static_cast<int>(100 * done)) + " %";
 }
 
 // MoveIt only limits the speed of the joints. This makes the whole motion slower, so that the tool keeps a limit too.

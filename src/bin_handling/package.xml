@@ -2,14 +2,19 @@
 <package format="3">
   <name>bin_handling</name>
   <version>0.1.0</version>
-  <description>Takes Euro bins out of a shelf and puts them on the conveyor, with a UR10e</description>
+  <description>Takes Euro bins out of a shelf and puts them on the conveyor, or the other way round, with a UR10e</description>
   <maintainer email="nima@example.com">Nima Zamanpour</maintainer>
   <license>MIT</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
   <depend>arm_control</depend>
   <depend>cell_interfaces</depend>
   <depend>moveit_msgs</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_action</depend>
+  <exec_depend>cube_sorting</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <test_depend>ament_cmake_pytest</test_depend>
   <export><build_type>ament_cmake</build_type></export>
 </package>

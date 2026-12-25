@@ -1,0 +1,24 @@
+# Which material gets which image. The images come from scripts/make_textures.py. "size" is in metres.
+# The materials of the warehouse have no colours of their own, because their images are not part of the USD file.
+sky: {top: [0.55, 0.62, 0.70], bottom: [0.80, 0.83, 0.86]}
+textures:
+  # Warehouse
+  - {match: MI_Floor.*, file: concrete.png, size: 6.0, color: [0.66, 0.67, 0.68]}
+  - {match: M_FloorStripes.*, file: steel.png, size: 1.0, color: [0.95, 0.75, 0.10]}
+  - {match: MI_Wall.*, file: wall.png, size: 2.0, color: [0.80, 0.83, 0.86]}
+  - {match: MI_Beams.*, file: steel.png, size: 2.0, color: [0.42, 0.48, 0.55]}
+  - {match: MI_RackSetA.*, file: steel.png, size: 1.0, color: [0.90, 0.42, 0.10]}
+  - {match: MI_RackSetB.*, file: steel.png, size: 1.0, color: [0.12, 0.28, 0.55]}
+  - {match: MI_RackSet.*, file: steel.png, size: 1.0, color: [0.62, 0.64, 0.66]}
+  - {match: MI_RackShield.*, file: hazard.png, size: 0.5, color: [1.0, 1.0, 1.0]}
+  - {match: MI_Palette.*, file: wood.png, size: 0.5, color: [0.80, 0.62, 0.42]}
+  - {match: MI_CardBox.*, file: cardboard.png, size: 0.5, color: [0.76, 0.58, 0.38]}
+  - {match: MI_CratePlastic.*, file: plastic.png, size: 0.3, color: [0.20, 0.36, 0.55]}
+  # Shelves and bins of the robots
+  - {match: .*/Shelve_complete.*, file: aluminium.png, size: 0.3}
+  - {match: .*/euro_bin.*, file: plastic.png, size: 0.3}
+  - {match: /boxes/.*, file: plastic.png, size: 0.3}
+  # Conveyors
+  - {match: rubber, file: rubber.png, size: 0.25}
+  - {match: rollers, file: rollers.png, size: 0.4}
+  - {match: frame|(mast|boom)_.*, file: aluminium.png, size: 0.3}

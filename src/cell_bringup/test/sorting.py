@@ -44,8 +44,10 @@ class Truth:
         raise TimeoutError(f"No positions from {prefix}")
 
 
-def run_tree(tree: str, slots: list, timeout: float) -> subprocess.CompletedProcess:
-    command = ["ros2", "launch", "cell_behavior", "cell_behavior.launch.py", f"tree:={tree}", f"slots:={';'.join(slots)}"]
+def run_tree(tree: str, slots: list, timeout: float, *more: str) -> subprocess.CompletedProcess:
+    command = [
+        "ros2", "launch", "cell_behavior", "cell_behavior.launch.py", f"tree:={tree}", f"slots:={';'.join(slots)}", *more,
+    ]  # fmt: skip
     return subprocess.run(command, capture_output=True, text=True, timeout=timeout)
 
 

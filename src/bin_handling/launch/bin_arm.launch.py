@@ -10,6 +10,7 @@ def generate_launch_description():
     return LaunchDescription(
         [
             DeclareLaunchArgument("rviz", default_value="false"),
+            DeclareLaunchArgument("settings", default_value="station.yaml"),
             IncludeLaunchDescription(
                 [FindPackageShare("arm_control"), "/launch/arm.launch.py"],
                 launch_arguments={
@@ -18,6 +19,7 @@ def generate_launch_description():
                     "executable": "bin_handling_node",
                     "namespace": "",
                     "rviz": LaunchConfiguration("rviz"),
+                    "settings": LaunchConfiguration("settings"),
                 }.items(),
             ),
         ]

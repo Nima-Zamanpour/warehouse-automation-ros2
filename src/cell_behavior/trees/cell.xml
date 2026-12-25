@@ -7,19 +7,67 @@
     <Sequence>
       <!-- The shelf can end up 2 cm away from its goal. 2 cm further from the arm, bottom_left would be out of reach. -->
       <BringShelf shelf="map; 4.57; -2.77; 0; 0" goal="map; 3.98; 4.0; 0; 0" delivered="{shelf}" error="{error}"/>
-      <SubTree ID="EmptyShelf" shelf="{shelf}" slots="{slots}"/>
+      <SubTree ID="EmptyShelf" shelf="{shelf}" slots="{slots}" one_color="false"/>
     </Sequence>
   </BehaviorTree>
 
   <!-- Without the mobile robot: the shelf is already there -->
   <BehaviorTree ID="Station">
-    <SubTree ID="EmptyShelf" shelf="world; 1.4975; 0; 0; 0" slots="{slots}"/>
+    <SubTree ID="EmptyShelf" shelf="world; 1.4975; 0; 0; 0" slots="{slots}" one_color="false"/>
+  </BehaviorTree>
+
+  <!-- One line of the factory: order a full shelf, let one colour in each bin, and send the empty shelf to be filled -->
+  <BehaviorTree ID="Line">
+    <Sequence>
+      <MoveShelf name="Bring a full shelf" source="{source}" goal="{line}" delivered="{shelf}" error="{error}"/>
+      <SubTree ID="EmptyShelf" shelf="{shelf}" slots="{slots}" one_color="true"/>
+      <MoveShelf name="Take the empty shelf away" source="{line}" goal="{next}" error="{error}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- The storing arm: fill the empty shelves with the bins from the lanes, and send them to the other side -->
+  <BehaviorTree ID="Store">
+    <LoopString queue="{goals}" value="{goal}">
+      <Sequence>
+        <WaitForShelf name="Wait for an empty shelf" place="storing" shelf="{expected}"/>
+        <FindShelf expected="{expected}" shelf="{shelf}" error="{error}"/>
+        <SubTree ID="FillShelf" shelf="{shelf}" slots="{all_slots}"/>
+        <MoveShelf name="Take the full shelf away" source="storing" goal="{goal}" error="{error}"/>
+      </Sequence>
+    </LoopString>
+  </BehaviorTree>
+
+  <!-- Without the mobile robots: an empty shelf is already there -->
+  <BehaviorTree ID="StoringStation">
+    <Sequence>
+      <FindShelf expected="map; -5.015; 9.14; 0; -90" shelf="{shelf}" error="{error}"/>
+      <SubTree ID="FillShelf" shelf="{shelf}" slots="{all_slots}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <!-- Until the shelf is full, or no bin comes any more -->
+  <BehaviorTree ID="FillShelf">
+    <Sequence>
+      <Script code="used := ''"/>
+      <Fallback>
+        <KeepRunningUntilFailure>
+          <Sequence>
+            <ChooseSlot name="Is there a free slot?" slots="{slots}" used="{used}" error="{error}"/>
+            <FindBin patience="900" bin="{bin}" color="{color}" error="{error}"/>
+            <PickBin bin="{bin}" error="{error}"/>
+            <ChooseSlot slots="{slots}" used="{used}" color="{color}" slot="{slot}" error="{error}"/>
+            <StoreBin shelf="{shelf}" slot="{slot}" error="{error}"/>
+          </Sequence>
+        </KeepRunningUntilFailure>
+        <ScriptCondition name="Full, or no more bins" code="error == 'FULL' || error == 'NO_BIN'"/>
+      </Fallback>
+    </Sequence>
   </BehaviorTree>
 
   <!-- One bin after the other. The first failure that ProcessBin cannot handle stops the line. -->
   <BehaviorTree ID="EmptyShelf">
     <LoopString queue="{slots}" value="{slot}">
-      <SubTree ID="ProcessBin" shelf="{shelf}" slot="{slot}"/>
+      <SubTree ID="ProcessBin" shelf="{shelf}" slot="{slot}" one_color="{one_color}"/>
     </LoopString>
   </BehaviorTree>
 
@@ -36,7 +84,7 @@
         </Fallback>
         <PlaceBin place="world; 0; 1.0; 0.75; 90" error="{error}"/>
         <RunConveyor name="Conveyor to sorting" until="sorting" error="{error}"/>
-        <SubTree ID="SortCubes"/>
+        <SubTree ID="SortCubes" one_color="{one_color}"/>
         <RunConveyor name="Conveyor to exit" until="exit" error="{error}"/>
       </Sequence>
 
@@ -52,7 +100,7 @@
       <Fallback>
         <KeepRunningUntilFailure>
           <Sequence>
-            <FindCube cube="{cube}" color="{color}" error="{error}"/>
+            <FindCube one_color="{one_color}" cube="{cube}" color="{color}" error="{error}"/>
             <SortCube cube="{cube}" color="{color}" error="{error}"/>
           </Sequence>
         </KeepRunningUntilFailure>

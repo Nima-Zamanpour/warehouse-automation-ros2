@@ -2,6 +2,8 @@
 <!-- Two belts in a row, light barriers, and a camera above the place where the bins are emptied.
      The origin is the foot of the bin arm. The bins move along y. -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="conveyor">
+  <xacro:arg name="outfeed" default="true"/>  <!-- false: another conveyor takes the bins over -->
+  <xacro:arg name="first" default="0.60"/>    <!-- where the belt starts -->
   <xacro:property name="top" value="0.75"/>
   <xacro:property name="width" value="0.5"/>
   <xacro:property name="sorting_y" value="2.7"/>  <!-- middle of a bin that is being emptied -->
@@ -31,15 +33,19 @@
     </xacro:macro>
     <xacro:leg y="0.8"/>
     <xacro:leg y="2.9"/>
-    <xacro:leg y="5.0"/>
-    <xacro:leg y="7.1"/>
+    <xacro:if value="$(arg outfeed)">
+      <xacro:leg y="5.0"/>
+      <xacro:leg y="7.1"/>
+    </xacro:if>
     <!-- Reflectors of the light barriers -->
     <xacro:macro name="reflector" params="y">
       <xacro:box xyz="0.32 ${y} 0.80" size="0.02 0.04 0.20" color="frame"/>
     </xacro:macro>
     <xacro:reflector y="3.0"/>
-    <xacro:reflector y="3.68"/>
-    <xacro:reflector y="7.2"/>
+    <xacro:if value="$(arg outfeed)">
+      <xacro:reflector y="3.68"/>
+      <xacro:reflector y="7.2"/>
+    </xacro:if>
   </link>
 
   <!-- A belt moves along its x axis, which points along y of the conveyor -->
@@ -54,8 +60,7 @@
     </joint>
     <belt link="${name}"/>  <!-- read by the isaacimi simulator -->
   </xacro:macro>
-  <xacro:belt name="infeed" first="0.60" last="3.05"/>
-  <xacro:belt name="outfeed" first="3.05" last="7.30"/>
+  <xacro:belt name="infeed" first="$(arg first)" last="3.05"/>
 
   <!-- The light beam starts here and points along x -->
   <xacro:macro name="barrier" params="name y">
@@ -69,8 +74,11 @@
     </joint>
   </xacro:macro>
   <xacro:barrier name="barrier_sorting" y="3.0"/>   <!-- front of a bin that is at the sorting place -->
-  <xacro:barrier name="barrier_exit" y="3.68"/>     <!-- front of a bin that has left it -->
-  <xacro:barrier name="barrier_full" y="7.2"/>      <!-- end of the conveyor -->
+  <xacro:if value="$(arg outfeed)">
+    <xacro:belt name="outfeed" first="3.05" last="7.30"/>
+    <xacro:barrier name="barrier_exit" y="3.68"/>     <!-- front of a bin that has left it -->
+    <xacro:barrier name="barrier_full" y="7.2"/>      <!-- end of the conveyor -->
+  </xacro:if>
 
   <!-- z points down along the view, x along the conveyor -->
   <link name="sorting_camera"/>

@@ -26,14 +26,8 @@ class Cube:
 
 def find_cubes(color: np.ndarray, depth: np.ndarray, matrix: np.ndarray) -> list[Cube]:
     """The best cube of each colour, the highest one first. ``color`` is RGB, ``matrix`` the camera matrix."""
-    hsv = cv2.cvtColor(color, cv2.COLOR_RGB2HSV)
-    v, u = np.indices(depth.shape)
-    x, y = (u - matrix[0, 2]) * depth / matrix[0, 0], (v - matrix[1, 2]) * depth / matrix[1, 1]
-    in_bin = (np.abs(x) < BIN[0] / 2) & (np.abs(y) < BIN[1] / 2)  # other things around it can have the same colour
     cubes = []
-    for name, (low, high) in HUES.items():
-        mask = cv2.inRange(hsv, (low, MIN_SATURATION, MIN_VALUE), (high, 255, 255)) > 0
-        mask &= in_bin
+    for name, mask in _color_masks(color, depth, matrix).items():
         if not mask.any():
             continue
         # Only the top side: the camera also sees the sides of the cubes, which are further away
@@ -45,6 +39,28 @@ def find_cubes(color: np.ndarray, depth: np.ndarray, matrix: np.ndarray) -> list
             x, y = (u - matrix[0, 2]) / matrix[0, 0], (v - matrix[1, 2]) / matrix[1, 1]
             cubes.append(Cube(name, np.array([x * top, y * top, top]), score))
     return sorted(cubes, key=lambda cube: (round(cube.position[2] / CUBE), -cube.score))
+
+
+def color_of_bin(color: np.ndarray, depth: np.ndarray, matrix: np.ndarray) -> str:
+    """The most frequent colour of the cubes in a bin, or "none" if there are no cubes."""
+    areas = {}
+    for name, mask in _color_masks(color, depth, matrix).items():
+        # Compare areas in square metres, as cubes that lie higher look larger
+        areas[name] = float((depth[mask] ** 2).sum()) / (matrix[0, 0] * matrix[1, 1])
+    best = max(areas, key=areas.get)
+    return best if areas[best] > 0.2 * CUBE**2 else "none"
+
+
+def _color_masks(color: np.ndarray, depth: np.ndarray, matrix: np.ndarray) -> dict[str, np.ndarray]:
+    """The pixels of each colour inside the bin. Other things around it can have the same colour."""
+    hsv = cv2.cvtColor(color, cv2.COLOR_RGB2HSV)
+    v, u = np.indices(depth.shape)
+    x, y = (u - matrix[0, 2]) * depth / matrix[0, 0], (v - matrix[1, 2]) * depth / matrix[1, 1]
+    in_bin = (np.abs(x) < BIN[0] / 2) & (np.abs(y) < BIN[1] / 2)
+    return {
+        name: (cv2.inRange(hsv, (low, MIN_SATURATION, MIN_VALUE), (high, 255, 255)) > 0) & in_bin
+        for name, (low, high) in HUES.items()
+    }
 
 
 def _fit_square(mask: np.ndarray, size: float):

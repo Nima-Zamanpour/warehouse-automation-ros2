@@ -1,8 +1,10 @@
 """Controllers, MoveIt and the action server of one arm. The simulation, or the real arm, must be started as well.
 
 The package of the arm has these files in config/: <name>.srdf, controllers.yaml, moveit.yaml and station.yaml.
+Several arms of one kind can run at the same time, each in its own namespace (PushRosNamespace).
 """
 
+import re
 from pathlib import Path
 
 import yaml
@@ -21,11 +23,16 @@ def start_arm(context):
     config = Path(get_package_share_directory(package)) / "config"
     urdf = Path(get_package_share_directory("cell_description")) / "urdf" / f"{name}.urdf"
     clock = {"use_sim_time": True}
-    description = {"robot_description": urdf.read_text()}
+    # The name of a line, such as /line1, or nothing. The topics of the simulated arm are below it as well.
+    line = context.launch_configurations.get("ros_namespace", "").rstrip("/")
+    description = {
+        "robot_description": re.sub(r"(_topic\">)/", rf"\g<1>{line}/", urdf.read_text()),
+    }
     semantic = {"robot_description_semantic": (config / f"{name}.srdf").read_text()}
     moveit = yaml.safe_load((config / "moveit.yaml").read_text())
     kinematics = {"robot_description_kinematics": moveit["robot_description_kinematics"]}
     limits = {"robot_description_planning": moveit["robot_description_planning"]}
+    settings = str(config / LaunchConfiguration("settings").perform(context))  # can also change limits of the joints
 
     spawner = Node(
         package="controller_manager",
@@ -37,11 +44,13 @@ def start_arm(context):
         ],
         parameters=[clock],
     )
+    # This one starts later, when the namespace and the remappings of the group around it are not known any more
     server = Node(
         package=package,
         executable=executable,
-        namespace=namespace,
-        parameters=[clock, description, semantic, kinematics, limits, str(config / "station.yaml")],
+        namespace=f"{line}/{namespace}".rstrip("/"),
+        remappings=list(context.launch_configurations.get("ros_remaps", [])),
+        parameters=[clock, description, semantic, kinematics, limits, settings],
         output="screen",
     )
 
@@ -66,14 +75,14 @@ def start_arm(context):
             package="moveit_ros_move_group",
             executable="move_group",
             namespace=namespace,
-            parameters=[clock, description, semantic, moveit],
+            parameters=[clock, description, semantic, moveit, settings],
             output="screen",
         ),
         spawner,
         RegisterEventHandler(OnProcessExit(target_action=spawner, on_exit=start_server)),
     ]
     if rviz == "true":
-        rviz_parameters = [clock, description, semantic, kinematics, limits]
+        rviz_parameters = [clock, description, semantic, kinematics, limits, settings]
         actions.append(Node(package="rviz2", executable="rviz2", namespace=namespace, parameters=rviz_parameters))
     return actions
 
@@ -84,6 +93,7 @@ def generate_launch_description():
             DeclareLaunchArgument("name", description="of the URDF file in cell_description"),
             DeclareLaunchArgument("package"),
             DeclareLaunchArgument("executable"),
+            DeclareLaunchArgument("settings", default_value="station.yaml"),
             DeclareLaunchArgument("namespace", default_value=""),
             DeclareLaunchArgument("rviz", default_value="false"),
             OpaqueFunction(function=start_arm),

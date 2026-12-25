@@ -1,0 +1,9 @@
+# Bring a shelf from one place to another. The places are named in warehouse.yaml of fleet_control.
+string source
+string goal
+---
+geometry_msgs/PoseStamped shelf   # where the lidar sees it in the end, in the map
+ErrorCode error
+---
+string robot    # empty while the order waits for a free robot
+string phase

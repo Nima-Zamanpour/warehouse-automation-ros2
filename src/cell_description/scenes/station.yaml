@@ -12,6 +12,7 @@ robot_plugins:
     classes: [ConveyorPlugin, CameraPlugin]
 
 scene:
+  textures: ../textures/textures.yaml
   environment: {usd_path: floor.usda, prim_path: /World/floor}
   props:
     - {name: shelf, usd_path: /tmp/cell/shelf.usda, prim_path: /World/shelf, position: [-2.27, 2.765, 0.005]}

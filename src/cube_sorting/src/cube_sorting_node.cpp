@@ -1,4 +1,4 @@
-// Takes cubes out of a bin and puts them into the box of their colour. Offers the action sort_cube.
+// Takes cubes out of a bin and puts them into the box of their colour. Offers the action sort_cube in its namespace.
 
 #include <cmath>
 #include <map>
@@ -50,13 +50,13 @@ class CubeSorting : public arm_control::SuctionArm
 {
 public:
   explicit CubeSorting(const rclcpp::Node::SharedPtr & node)
-  : SuctionArm(node, {"/sorter", "/sorter", "sorter_tcp", "pilz_industrial_motion_planner", "PTP", 1, FREE_SPEED})
+  : SuctionArm(node, {"", "sorter_tcp", "pilz_industrial_motion_planner", "PTP", 1, FREE_SPEED})
   {
     for (const auto & color : node_->declare_parameter<std::vector<std::string>>("colors")) {
       const auto floor = node_->declare_parameter<std::vector<double>>("boxes." + color);
       boxes_[color].floor = {floor.at(0), floor.at(1), floor.at(2)};
     }
-    server_ = make_server<SortCube>("/sort_cube", [this](auto & goal) {
+    server_ = make_server<SortCube>("sort_cube", [this](auto & goal) {
       try {
         sort(goal);
       } catch (const Failure &) {

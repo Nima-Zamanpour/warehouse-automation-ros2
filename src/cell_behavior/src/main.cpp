@@ -22,6 +22,13 @@ int main(int argc, char ** argv)
     auto blackboard = BT::Blackboard::create();
     const auto slots = node->declare_parameter<std::string>("slots");
     blackboard->set("slots", BT::convertFromString<BT::SharedQueue<std::string>>(slots));
+    // Places of the shelves, for the trees that need them
+    for (const std::string name : {"source", "line", "next"}) {
+      blackboard->set(name, node->declare_parameter<std::string>(name, ""));
+    }
+    blackboard->set("all_slots", slots);
+    const auto goals = node->declare_parameter<std::string>("goals", "");
+    blackboard->set("goals", BT::convertFromString<BT::SharedQueue<std::string>>(goals));
     auto tree = factory.createTree(node->declare_parameter<std::string>("tree"), blackboard);
 
     do {

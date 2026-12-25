@@ -1,0 +1,4 @@
+# Which colour do the cubes in the bin have that stands below the camera?
+---
+string color      # the most frequent one, or "none" if the bin is empty
+ErrorCode error

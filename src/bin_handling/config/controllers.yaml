@@ -1,4 +1,4 @@
-controller_manager:
+/**/controller_manager:
   ros__parameters:
     update_rate: 50  # Hz, below the rate of the simulated clock
     joint_state_broadcaster:
@@ -6,7 +6,7 @@ controller_manager:
     arm_controller:
       type: joint_trajectory_controller/JointTrajectoryController
 
-arm_controller:
+/**/arm_controller:
   ros__parameters:
     joints:
       - shoulder_pan_joint

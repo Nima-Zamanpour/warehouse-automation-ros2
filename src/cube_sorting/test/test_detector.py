@@ -3,7 +3,7 @@
 import cv2
 import numpy as np
 import pytest
-from cube_sorting.detector import CUBE, find_cubes
+from cube_sorting.detector import CUBE, color_of_bin, find_cubes
 
 HEIGHT, WIDTH, FOCAL_LENGTH = 480, 640, 960.0
 MATRIX = np.array([[FOCAL_LENGTH, 0, 319.5], [0, FOCAL_LENGTH, 239.5], [0, 0, 1]])
@@ -62,3 +62,16 @@ def test_partly_hidden_cube_does_not_count_as_empty():
     color, depth = draw([("green", 0.0, 0.0, 0)])
     color[:, 320:] = (217, 64, 15)
     assert [cube.color for cube in find_cubes(color, depth, MATRIX)] == ["green"]
+
+
+def test_color_of_a_bin():
+    assert color_of_bin(*draw([]), MATRIX) == "none"
+    assert color_of_bin(*draw([("yellow", 0.1, 0.05, 30)]), MATRIX) == "yellow"
+    mixed = [("blue", -0.2, 0.0, 0), ("green", 0.0, 0.1, 15), ("green", 0.2, -0.1, 40)]
+    assert color_of_bin(*draw(mixed), MATRIX) == "green"
+
+
+def test_color_of_a_bin_ignores_things_beside_it():
+    color, depth = draw([("blue", 0.1, 0.05, 30)])
+    color[:50], depth[:50] = RGB["yellow"], 1.15
+    assert color_of_bin(color, depth, MATRIX) == "blue"

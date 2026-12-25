@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Runs the cell in Docker. Needs no GPU. On Windows, start it inside WSL.
+# Runs the warehouse in Docker. Needs no GPU. On Windows, start it inside WSL.
 #   ./cell.sh build            build the Docker images and the ROS packages
-#   ./cell.sh cell             the whole cell (add seed:=2 for other cubes, rviz:=true, headless:=true or speed:=2)
+#   ./cell.sh factory          the whole warehouse (add seed:=2 for other cubes, headless:=true or speed:=2)
+#   ./cell.sh work             in a second terminal: start the work in the warehouse
+#   ./cell.sh cell             only one mobile robot and one line (same options, and rviz:=true)
 #   ./cell.sh station          only the arms and the conveyor, with a delivered shelf (same options)
+#   ./cell.sh storing          only the storing arm, with bins in the lanes (same options)
 #   ./cell.sh behavior         in a second terminal: run the behavior tree (add tree:=Station if only the station runs,
 #                              and slots:="top_left;top_right" for some of the bins)
 #   ./cell.sh take SLOT        in a second terminal: only put the bin from this slot on the conveyor
@@ -37,12 +40,16 @@ case "${1:-bash}" in
     ;;
   compile) run colcon build --base-paths src ;;
   cell) run ros2 launch cell_bringup cell.launch.py "${@:2}" ;;
+  factory) run ros2 launch cell_bringup factory.launch.py "${@:2}" ;;
+  work) run ros2 launch cell_bringup work.launch.py "${@:2}" ;;
+  storing) run ros2 launch cell_bringup storing_station.launch.py "${@:2}" ;;
   station) run ros2 launch cell_bringup station.launch.py "${@:2}" ;;
   take) run ros2 run cell_bringup take_bin.py "${@:2}" ;;
   behavior) run ros2 launch cell_behavior cell_behavior.launch.py "${@:2}" ;;
   test)
-    run python3 -m pytest -q src/cube_sorting/test
-    for test in bin_arm station cell; do
+    run python3 -m pytest -q src/cube_sorting/test src/bin_handling/test src/fleet_control/test
+    run build/conveyor_control/test_network
+    for test in bin_arm station storing network cell fleet factory; do
       run launch_test "src/cell_bringup/test/test_$test.py"
     done
     ;;

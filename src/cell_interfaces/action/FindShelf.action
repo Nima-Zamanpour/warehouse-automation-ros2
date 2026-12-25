@@ -1,0 +1,6 @@
+# Measure where a shelf stands exactly.
+geometry_msgs/PoseStamped expected
+---
+geometry_msgs/PoseStamped shelf   # centre of the shelf on the floor
+ErrorCode error
+---

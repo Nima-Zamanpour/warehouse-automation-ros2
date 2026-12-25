@@ -1,12 +1,16 @@
-// Takes Euro bins out of a shelf and puts them down. Offers the actions take_bin and place_bin.
+// Moves Euro bins between shelves and conveyors. Offers the actions take_bin and place_bin (from a shelf to a conveyor),
+// and pick_bin and store_bin (from a conveyor into a shelf).
 
 #include <map>
 #include <optional>
+#include <set>
 
 #include <moveit_msgs/msg/attached_collision_object.hpp>
 
 #include "arm_control/suction_arm.hpp"
+#include "cell_interfaces/action/pick_bin.hpp"
 #include "cell_interfaces/action/place_bin.hpp"
+#include "cell_interfaces/action/store_bin.hpp"
 #include "cell_interfaces/action/take_bin.hpp"
 
 using arm_control::add_box;
@@ -14,7 +18,9 @@ using arm_control::ErrorCode;
 using arm_control::Failure;
 using arm_control::make_object;
 using arm_control::transform;
+using cell_interfaces::action::PickBin;
 using cell_interfaces::action::PlaceBin;
+using cell_interfaces::action::StoreBin;
 using cell_interfaces::action::TakeBin;
 using Eigen::Isometry3d;
 using Eigen::Vector3d;
@@ -66,7 +72,7 @@ class BinHandling : public arm_control::SuctionArm
 {
 public:
   explicit BinHandling(const rclcpp::Node::SharedPtr & node)
-  : SuctionArm(node, {"", "bin_arm", "tcp", "ompl", "RRTConnect", 4, FREE_SPEED})
+  : SuctionArm(node, {"bin_arm", "tcp", "ompl", "RRTConnect", 4, FREE_SPEED})
   {
     for (const auto & name : node_->declare_parameter<std::vector<std::string>>("slot_names")) {
       const std::string prefix = "slots." + name + ".";
@@ -76,13 +82,20 @@ public:
         node_->declare_parameter<double>(prefix + "lift"), node_->declare_parameter<double>(prefix + "exit_y")};
     }
 
-    const auto via = node_->declare_parameter<std::vector<double>>("via_points");
-    for (size_t i = 0; i + 2 < via.size(); i += 3) {
-      via_points_.emplace_back(via[i], via[i + 1], via[i + 2]);
+    for (const auto & [name, points] : {std::pair{"via_points", &via_points_}, {"store_via_points", &store_via_points_}}) {
+      const auto via = node_->declare_parameter<std::vector<double>>(name, std::vector<double>{});
+      for (size_t i = 0; i + 2 < via.size(); i += 3) {
+        points->emplace_back(via[i], via[i + 1], via[i + 2]);
+      }
     }
+    carry_height_ = node_->declare_parameter<double>("carry_height", 0.0);
+    const auto first = node_->declare_parameter<std::vector<double>>("first_bins", {0.0, 0.0, 0.0});
+    first_bins_ = {first.at(0), first.at(1), first.at(2)};
 
     take_server_ = make_server<TakeBin>("take_bin", [this](auto & goal) { watch_loss([&] { take(goal); }); });
     place_server_ = make_server<PlaceBin>("place_bin", [this](auto & goal) { watch_loss([&] { place(goal); }); });
+    pick_server_ = make_server<PickBin>("pick_bin", [this](auto & goal) { watch_loss([&] { pick(goal); }); });
+    store_server_ = make_server<StoreBin>("store_bin", [this](auto & goal) { watch_loss([&] { store(goal); }); });
     RCLCPP_INFO(node_->get_logger(), "Ready for bins");
   }
 
@@ -103,25 +116,23 @@ private:
     }
   }
 
-  // The two actions
+  // The actions
 
   void take(Goal<TakeBin> & goal)
   {
     const auto & request = *goal.get_goal();
-    const auto found = slots_.find(request.slot);
-    if (found == slots_.end()) {
-      throw Failure(ErrorCode::INVALID_GOAL, "Unknown slot '" + request.slot + "'");
-    }
+    const Slot & slot = find_slot(request.slot);
     if (holding_) {
       throw Failure(ErrorCode::INVALID_GOAL, "The arm is already holding a bin");
     }
-    const Slot & slot = found->second;
     const Isometry3d shelf = to_planning_frame(request.shelf);
     const Isometry3d expected = shelf * transform(slot.face, slot.yaw);
 
     report(goal, "Approaching the bin");
     release_object();
-    show_shelf(shelf, request.slot);
+    emptied_.erase(request.slot);  // a slot that was emptied stays empty until somebody asks for it again
+    show_shelf(shelf);
+    emptied_.insert(request.slot);
     shelf_ = shelf;
     keep_away_from_shelf();
     go_to(tool_at(expected * transform({-APPROACH, 0, 0})), Watch::NOTHING);
@@ -129,22 +140,11 @@ private:
     report(goal, "Reaching for the bin");
     // Now the arm may touch the bin
     scene_.applyCollisionObjects({remove_object("shelf_zone"), remove_object("bin_" + request.slot)});
-    set_suction(true);
-    try {
-      go_straight({tool_at(expected * transform({SEARCH, 0, 0}))}, TOUCH_SPEED, Watch::CONTACT);
-    } catch (...) {
-      set_suction(false);
-      throw;
-    }
-    if (!holding_) {
-      set_suction(false);
-      go_straight({tool_at(expected * transform({-APPROACH, 0, 0}))}, CARRY_SPEED, Watch::NOTHING);
-      throw Failure(ErrorCode::NO_CONTACT, "There is no bin in slot '" + request.slot + "'");
-    }
+    grip(expected, "There is no bin in slot '" + request.slot + "'");
 
     report(goal, "Pulling the bin out");
     const Isometry3d face = current_face();
-    hold_object(face, IN_SHELF);
+    hold_object(IN_SHELF);
     Isometry3d lifted = face;
     lifted.translation().z() += slot.lift;
     Vector3d position = shelf.inverse() * lifted.translation();
@@ -174,11 +174,11 @@ private:
     const Isometry3d face = bottom * transform({-BIN_SIZE.x() / 2, 0, BIN_SIZE.z() / 2});
 
     report(goal, "Carrying the bin");
-    hold_object(current_face(), SAFE);
+    hold_object(SAFE);
     go_straight(route_to(transform({0, 0, ABOVE}) * face), CARRY_SPEED, Watch::LOSS);
 
     report(goal, "Putting the bin down");
-    hold_object(current_face(), TIGHT);
+    hold_object(TIGHT);
     go_straight({tool_at(transform({0, 0, RELEASE}) * face)}, TOUCH_SPEED, Watch::LOSS);
     set_suction(false);
     release_object();
@@ -189,6 +189,116 @@ private:
     go_to("ready", Watch::NOTHING);
   }
 
+  void pick(Goal<PickBin> & goal)
+  {
+    if (holding_) {
+      throw Failure(ErrorCode::INVALID_GOAL, "The arm is already holding a bin");
+    }
+    const Isometry3d bottom = to_planning_frame(goal.get_goal()->place);
+    const Isometry3d expected = bottom * transform({-BIN_SIZE.x() / 2, 0, BIN_SIZE.z() / 2});
+
+    report(goal, "Approaching the bin");
+    release_object();
+    // The first bin of each lane, side by side
+    auto first_bins = make_object("first_bins", planning_frame());
+    add_box(first_bins, expected * transform({BIN_SIZE.x() / 2, 0, 0}), first_bins_);
+    scene_.applyCollisionObjects({remove_object("held_bin"), first_bins});
+    go_to("turned", Watch::NOTHING);
+    go_to(tool_at(expected * transform({-APPROACH, 0, 0})), Watch::NOTHING);
+    scene_.applyCollisionObject(remove_object("first_bins"));
+
+    report(goal, "Reaching for the bin");
+    grip(expected, "There is no bin");
+
+    report(goal, "Lifting the bin");
+    hold_object(TIGHT);
+    Isometry3d lifted = current_face();
+    lifted.translation().z() = carry_height_;
+    go_straight({tool_at(lifted)}, CARRY_SPEED, Watch::LOSS);
+  }
+
+  // The bins in a slot have about 1 cm of space on each side. So the pose of the shelf has to be measured well.
+  void store(Goal<StoreBin> & goal)
+  {
+    const auto & request = *goal.get_goal();
+    const Slot & slot = find_slot(request.slot);
+    if (!holding_) {
+      throw Failure(ErrorCode::INVALID_GOAL, "The arm is not holding a bin");
+    }
+    if (shelf_stamp_ != request.shelf.header.stamp) {
+      shelf_stamp_ = request.shelf.header.stamp;
+      std::vector<moveit_msgs::msg::CollisionObject> old_bins;
+      for (const auto & [name, _] : slots_) {
+        emptied_.insert(name);
+        old_bins.push_back(remove_object("bin_" + name));  // they have left together with the last shelf
+      }
+      scene_.applyCollisionObjects(old_bins);
+    }
+    if (emptied_.count(request.slot) == 0) {
+      throw Failure(ErrorCode::INVALID_GOAL, "There is already a bin in slot '" + request.slot + "'");
+    }
+    const Isometry3d shelf = to_planning_frame(request.shelf);
+    const Isometry3d place = shelf * transform(slot.face, slot.yaw);
+
+    report(goal, "Carrying the bin");
+    scene_.applyCollisionObject(remove_object("shelf_zone"));
+    show_shelf(shelf);
+    shelf_ = shelf;
+    hold_object(SAFE);
+    const double height = current_face().translation().z(), final_height = place.translation().z() + slot.lift;
+    std::vector<Isometry3d> route;
+    for (const auto & via : store_via_points_) {
+      route.push_back(tool_at(at_via_point(via, height)));
+    }
+    route.push_back(tool_at(at_via_point(store_via_points_.back(), final_height)));
+    const Isometry3d outside = shelf * transform({EXIT_X, slot.exit_y, slot.face.z() + slot.lift}, slot.yaw);
+    route.push_back(tool_at(outside));
+    go_straight(route, CARRY_SPEED, Watch::LOSS);
+
+    report(goal, "Putting the bin into the shelf");
+    hold_object(IN_SHELF);
+    // Straight in, then to the side: behind the posts there is more space than between them
+    const Isometry3d inside = shelf * transform({slot.face.x(), slot.exit_y, slot.face.z() + slot.lift}, slot.yaw);
+    go_straight({tool_at(inside), tool_at(transform({0, 0, slot.lift}) * place)}, CARRY_SPEED, Watch::LOSS);
+    go_straight({tool_at(transform({0, 0, RELEASE}) * place)}, TOUCH_SPEED, Watch::LOSS);
+    set_suction(false);
+    release_object();
+    scene_.applyCollisionObject(remove_object("held_bin"));
+
+    report(goal, "Moving back");
+    go_straight({tool_at(place * transform({-APPROACH, 0, 0}))}, CARRY_SPEED, Watch::NOTHING);
+    emptied_.erase(request.slot);
+    show_shelf(shelf);
+    keep_away_from_shelf();
+    go_to("ready", Watch::NOTHING);
+  }
+
+  const Slot & find_slot(const std::string & name) const
+  {
+    const auto found = slots_.find(name);
+    if (found == slots_.end()) {
+      throw Failure(ErrorCode::INVALID_GOAL, "Unknown slot '" + name + "'");
+    }
+    return found->second;
+  }
+
+  // From the place in front of a bin, until the cups hold it
+  void grip(const Isometry3d & expected, const std::string & if_missing)
+  {
+    set_suction(true);
+    try {
+      go_straight({tool_at(expected * transform({SEARCH, 0, 0}))}, TOUCH_SPEED, Watch::CONTACT);
+    } catch (...) {
+      set_suction(false);
+      throw;
+    }
+    if (!holding_) {
+      set_suction(false);
+      go_straight({tool_at(expected * transform({-APPROACH, 0, 0}))}, CARRY_SPEED, Watch::NOTHING);
+      throw Failure(ErrorCode::NO_CONTACT, if_missing);
+    }
+  }
+
   // A planned way would tilt the bin, and its content would fall out. This route keeps it upright: it passes the via
   // points at the height of the start, changes the height at the first one, and only turns to the left and right.
   std::vector<Isometry3d> route_to(const Isometry3d & goal)
@@ -196,10 +306,10 @@ private:
     std::vector<Isometry3d> route;
     double height = current_face().translation().z();
     for (const auto & via : via_points_) {
-      route.push_back(tool_at(transform({via.x(), via.y(), height}, via.z())));
+      route.push_back(tool_at(at_via_point(via, height)));
       if (height != goal.translation().z()) {
         height = goal.translation().z();
-        route.push_back(tool_at(transform({via.x(), via.y(), height}, via.z())));
+        route.push_back(tool_at(at_via_point(via, height)));
       }
     }
     route.push_back(tool_at(goal));
@@ -207,6 +317,13 @@ private:
   }
 
   // Poses
+
+  // If the shelf stands a bit closer than planned, the bin has to stay away from it
+  Isometry3d at_via_point(const Vector3d & via, double height) const
+  {
+    const double limit = shelf_ ? (*shelf_ * Vector3d(EXIT_X, 0, 0)).x() : via.x();
+    return transform({std::min(via.x(), limit), via.y(), height}, via.z());
+  }
 
   // Front of the bin that touches the cups
   Isometry3d current_face()
@@ -232,7 +349,7 @@ private:
     }
   }
 
-  void show_shelf(const Isometry3d & pose, const std::string & needed_slot)
+  void show_shelf(const Isometry3d & pose)
   {
     std::vector<moveit_msgs::msg::CollisionObject> objects{make_object("shelf", planning_frame())};
     for (const double x : {-0.312, 0.32}) {
@@ -244,10 +361,6 @@ private:
       add_box(objects[0], pose * transform({0.01, 0, top - 0.02}), {0.68, 0.86, 0.04});
     }
     for (const auto & [name, slot] : slots_) {
-      // A slot that was emptied stays empty until somebody asks for it again
-      if (name == needed_slot) {
-        emptied_.erase(name);
-      }
       if (emptied_.count(name) == 0) {
         objects.push_back(make_object("bin_" + name, planning_frame()));
         add_bin(objects.back(), pose * transform(slot.face, slot.yaw), TIGHT);
@@ -256,7 +369,6 @@ private:
     if (!scene_.applyCollisionObjects(objects)) {
       throw Failure(ErrorCode::MOTION_FAILED, "The planning scene does not answer");
     }
-    emptied_[needed_slot] = true;
   }
 
   moveit_msgs::msg::CollisionObject remove_object(const std::string & id)
@@ -266,14 +378,17 @@ private:
     return object;
   }
 
-  void hold_object(const Isometry3d & face, const Vector3d & margin)
+  // The place of the bin is relative to the tool. So it does not matter if MoveIt knows an older pose of the arm.
+  void hold_object(const Vector3d & margin)
   {
     moveit_msgs::msg::AttachedCollisionObject attached;
     attached.link_name = "cups";
     attached.touch_links = {"cups", "gripper"};
-    attached.object = make_object("held_bin", planning_frame());
-    add_bin(attached.object, face, margin);
-    scene_.applyAttachedCollisionObject(attached);
+    attached.object = make_object("held_bin", "tcp");
+    add_bin(attached.object, tool_at(Isometry3d::Identity()).inverse(), margin);
+    if (!scene_.applyAttachedCollisionObject(attached)) {
+      throw Failure(ErrorCode::MOTION_FAILED, "The planning scene does not answer");
+    }
   }
 
   // The bin stays in the scene as an obstacle, at the place where it was released.
@@ -289,12 +404,18 @@ private:
   }
 
   std::map<std::string, Slot> slots_;
-  std::map<std::string, bool> emptied_;
+  std::set<std::string> emptied_;
   std::optional<Isometry3d> shelf_;  // the last one
-  std::vector<Vector3d> via_points_;  // x, y and yaw of the gripped side of the bin
+  builtin_interfaces::msg::Time shelf_stamp_;  // of the shelf that is being filled
+  // x, y and yaw of the gripped side of the bin: from the shelf to the conveyor, and from the conveyor to the shelf
+  std::vector<Vector3d> via_points_, store_via_points_;
+  double carry_height_;  // m, of the middle of the bin
+  Vector3d first_bins_;  // size of the box around the first bins of all lanes
 
   rclcpp_action::Server<TakeBin>::SharedPtr take_server_;
   rclcpp_action::Server<PlaceBin>::SharedPtr place_server_;
+  rclcpp_action::Server<PickBin>::SharedPtr pick_server_;
+  rclcpp_action::Server<StoreBin>::SharedPtr store_server_;
 };
 
 int main(int argc, char ** argv) { return arm_control::spin<BinHandling>(argc, argv, "bin_handling"); }

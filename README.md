@@ -1,5 +1,7 @@
 # Warehouse with mobile robots, arms and conveyors
 
+[![CI](https://github.com/Nima-Zamanpour/mobile-manipulation/actions/workflows/ci.yml/badge.svg)](https://github.com/Nima-Zamanpour/mobile-manipulation/actions/workflows/ci.yml)
+
 A small automated warehouse in simulation. Two mobile robots bring shelves with Euro bins to two sorting lines. In each
 line, an arm puts the bins on a conveyor, and a second arm looks into them with a camera and takes out the cubes with the
 wrong colour. The conveyors of both lines merge into one. A camera reads the colour of each bin, and a separator sends it
@@ -99,6 +101,9 @@ storing arm still saw the bins of the first shelf when the second one was there.
 of real time which points of the road a robot has passed. When the simulation ran at twice the normal speed, the robots
 turned around for points that they had already left behind.
 
+GitHub builds everything from zero after each push, and runs the unit tests, the conveyor network, one arm and one line.
+The scenes with mobile robots are only tested locally, with `./cell.sh test`.
+
 The system tests compare the result with the true positions in the simulation. The cell itself does not know these.
 
 ## Packages
@@ -193,6 +198,10 @@ The suction is a real force in the simulation, not a fixed connection. A bin tha
 2. A PLC program for the conveyors instead of the ROS nodes
 3. Work at the same time in a line: the next bin can already come while the cubes are sorted
 4. Fill up the bins with the cubes from the boxes
+
+## Use of AI
+
+I built this project with the help of an AI coding assistant.
 
 ## License
 

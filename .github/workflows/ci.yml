@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - name: Build the Docker images and the ROS packages
+        run: ./cell.sh build
+
+      - name: Unit tests
+        run: |
+          ./cell.sh python3 -m pytest -q src/cube_sorting/test src/bin_handling/test src/fleet_control/test
+          ./cell.sh build/conveyor_control/test_network
+
+      # The scenes with mobile robots take too long here: ./cell.sh test runs them too
+      - name: "Simulation: conveyor network"
+        run: ./cell.sh launch_test src/cell_bringup/test/test_network.py
+
+      - name: "Simulation: one arm takes a bin out of the shelf"
+        run: ./cell.sh launch_test src/cell_bringup/test/test_bin_arm.py
+
+      - name: "Simulation: a whole line sorts cubes"
+        run: ./cell.sh launch_test src/cell_bringup/test/test_station.py

@@ -15,8 +15,8 @@
 set -e
 cd "$(dirname "$0")"
 
-IMAGE=mobile-manipulation
-NAME=mobile-manipulation
+IMAGE=warehouse-automation-ros2
+NAME=warehouse-automation-ros2
 
 run() {
   local terminal=(-i)

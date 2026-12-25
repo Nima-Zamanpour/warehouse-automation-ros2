@@ -1,6 +1,6 @@
 # Warehouse with mobile robots, arms and conveyors
 
-[![CI](https://github.com/Nima-Zamanpour/mobile-manipulation/actions/workflows/ci.yml/badge.svg)](https://github.com/Nima-Zamanpour/mobile-manipulation/actions/workflows/ci.yml)
+[![CI](https://github.com/Nima-Zamanpour/warehouse-automation-ros2/actions/workflows/ci.yml/badge.svg)](https://github.com/Nima-Zamanpour/warehouse-automation-ros2/actions/workflows/ci.yml)
 
 A small automated warehouse in simulation. Two mobile robots bring shelves with Euro bins to two sorting lines. In each
 line, an arm puts the bins on a conveyor, and a second arm looks into them with a camera and takes out the cubes with the
@@ -19,8 +19,8 @@ Built with ROS 2 Jazzy, MoveIt 2, Nav2, BehaviorTree.CPP, OpenCV and MuJoCo. It 
 On Windows, use a terminal inside WSL. The simulation is a submodule, so clone with `--recursive`:
 
 ```bash
-git clone --recursive https://github.com/Nima-Zamanpour/mobile-manipulation.git
-cd mobile-manipulation
+git clone --recursive https://github.com/Nima-Zamanpour/warehouse-automation-ros2.git
+cd warehouse-automation-ros2
 ```
 
 Then build and start it:

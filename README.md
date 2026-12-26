@@ -14,6 +14,15 @@ Built with ROS 2 Jazzy, MoveIt 2, Nav2, BehaviorTree.CPP, OpenCV and MuJoCo. It 
 
 [The same as a video](docs/demo.mp4). There, the number on the right is the playback speed. The GIF is 1.6 times faster.
 
+## Extra: two robots that learned wall assembly from a person
+
+In a separate scene, two mobile UR5e robots drive along a wall. The first one pushes threaded rods into holes with 1 mm of
+space on each side, the second one screws a nut onto each rod. They never park exactly right, so two small neural networks
+correct the error with cameras at the grippers. Both networks learned from my own demonstrations with the mouse, 111 in
+total. In 10 whole jobs, 59 of 60 rods went in and 54 of these 59 got a tight nut. [How it works](wall_assembly/README.md)
+
+![The first robot inserts rods, the second one screws nuts onto them](docs/wall_assembly.gif)
+
 ## Run it
 
 On Windows, use a terminal inside WSL. The simulation is a submodule, so clone with `--recursive`:

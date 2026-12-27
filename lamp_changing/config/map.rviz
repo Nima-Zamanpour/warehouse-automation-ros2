@@ -1,0 +1,79 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Global Options:
+    Background Color: 30; 33; 40
+    Fixed Frame: map
+    Frame Rate: 30
+  Displays:
+    - Class: rviz_default_plugins/Map
+      Name: Map
+      Enabled: true
+      Value: true
+      Alpha: 0.9
+      Color Scheme: map
+      Draw Behind: true
+      Topic: {Value: /map, Depth: 1, Durability Policy: Transient Local, History Policy: Keep Last, Reliability Policy: Reliable}
+      Update Topic: {Value: /map_updates, Depth: 5, Durability Policy: Volatile, History Policy: Keep Last, Reliability Policy: Reliable}
+    - Class: rviz_default_plugins/PointCloud2
+      Name: 3D map
+      Enabled: true
+      Value: true
+      Style: Boxes
+      Size (m): 0.08
+      Alpha: 1
+      Color Transformer: AxisColor
+      Axis: Z
+      Position Transformer: XYZ
+      Use Fixed Frame: true
+      Decay Time: 0
+      Topic: {Value: /map_3d, Depth: 1, Durability Policy: Transient Local, History Policy: Keep Last, Reliability Policy: Reliable}
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Lidar
+      Enabled: true
+      Value: true
+      Style: Points
+      Size (Pixels): 2
+      Alpha: 0.7
+      Color Transformer: AxisColor
+      Axis: Z
+      Position Transformer: XYZ
+      Use Fixed Frame: true
+      Decay Time: 0
+      Topic: {Value: /points, Depth: 2, Durability Policy: Volatile, History Policy: Keep Last, Reliability Policy: Reliable}
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Lamps
+      Enabled: true
+      Value: true
+      Topic: {Value: /lamps, Depth: 1, Durability Policy: Transient Local, History Policy: Keep Last, Reliability Policy: Reliable}
+    - Class: rviz_default_plugins/Path
+      Name: Way
+      Enabled: true
+      Value: true
+      Color: 60; 150; 255
+      Line Style: Billboards
+      Line Width: 0.06
+      Topic: {Value: /plan, Depth: 1, Durability Policy: Volatile, History Policy: Keep Last, Reliability Policy: Reliable}
+    - Class: rviz_default_plugins/Polygon
+      Name: Robot
+      Enabled: true
+      Value: true
+      Color: 255; 200; 0
+      Topic: {Value: /global_costmap/published_footprint, Depth: 1, Durability Policy: Volatile, History Policy: Keep Last, Reliability Policy: Reliable}
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Current View
+      Distance: 24
+      Pitch: 1.0
+      Yaw: 4.71
+      Focal Point: {X: 10, Y: 8, Z: 0}
+      Target Frame: <Fixed Frame>
+      Value: Orbit (rviz)
+Window Geometry:
+  Width: 1300
+  Height: 900

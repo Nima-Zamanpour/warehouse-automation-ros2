@@ -24,7 +24,10 @@ from fleet_control.roads import Roads
 from nav2_msgs.action import NavigateThroughPoses
 from nav2_msgs.msg import SpeedLimit
 from rclpy.action import ActionClient, ActionServer, GoalResponse
+from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.task import Future
+from std_msgs.msg import Bool
+from std_srvs.srv import Trigger
 
 sys.path.append(str(Path(os.environ.get("CELL_WORKSPACE", "/ws")) / "isaacimi" / "examples" / "nodes"))
 from geometry_msgs.msg import PoseStamped  # noqa: E402
@@ -39,6 +42,7 @@ from isaacimi.sim2d.motion import compose, relative  # noqa: E402
 PASSED = 0.8  # m from a point of the road: the robot is through
 CONFIG = Path(get_package_share_directory("fleet_control")) / "config"
 HOME_AFTER = 1.0  # s without an order
+AT_HOME = 0.5  # m from its home: a person has brought the robot back
 TRIES = 3
 
 
@@ -56,6 +60,10 @@ class Transporter(ShelfTransport):
         self.idle_since = 0.0
         self.traffic = self.create_client(ReserveZone, "/fleet/reserve_zone")
         self.through = ActionClient(self, NavigateThroughPoses, "navigate_through_poses")
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.fault_publisher = self.create_publisher(Bool, "out_of_order", latched)
+        self.fault_publisher.publish(Bool(data=False))
+        self.create_service(Trigger, "return_to_service", self.on_return)
         self.server = ActionServer(self, MoveShelf, "move_shelf", self.execute, goal_callback=self.on_goal)
 
     # Orders
@@ -102,10 +110,36 @@ class Transporter(ShelfTransport):
         self.idle_since = self.now
         # A robot that failed keeps its zones, because it still stands there. A person has to look at it.
         self.out_of_order = not result
+        self.fault_publisher.publish(Bool(data=self.out_of_order))
+        if self.out_of_order and self.next_job is not None:
+            self.next_job = None  # it failed on its way home, so it cannot start the order that it has just accepted
         if self.answer is not None and self.next_job is None and not self.answer.done():
             self.answer.set_result("" if result else status)
 
+    def on_return(self, request, response):
+        """A person has repaired the robot, taken the shelf off it and brought it home."""
+        if not self.out_of_order:
+            response.message = "The robot is not out of order"
+        elif self.job is not None:
+            response.message = "The robot is already on its way back into service"
+        elif not self.poses or not self.navigator.is_ready():
+            response.message = "The robot does not know where it is yet"
+        elif np.hypot(*(self.own_pose[:2] - np.array(self.home.pose[:2]))) > AT_HOME:
+            x, y, _ = self.home.pose
+            response.message = f"Bring the robot to its home first: x={x:.1f}, y={y:.1f}"
+        else:
+            self.job = self.return_to_service()
+            response.success = True
+        return response
+
     # What a robot does. Every ``yield`` waits for the next control step.
+
+    def return_to_service(self):
+        """Forget everything from before the fault. ``carry`` lowers the lift and tells Nav2 about the load."""
+        self.point, self.load, self.footprint = None, None, ROBOT_SIZE
+        for zone in self.roads.zones:  # all of them, as the robot can also be in the queue for one
+            yield from self.ask(zone, False)
+        self.zones = []
 
     def carry(self, source, goal):
         yield from self.wait_until(lambda: self.poses and self.scan_count and self.lift is not None, 20, "sensor data")
@@ -218,14 +252,19 @@ class Transporter(ShelfTransport):
     def drive_through(self, points: list, limits, heading: float | None):
         yaw = self.own_pose[2] if heading is None else heading
         for _ in range(TRIES):
-            if (yield from self.try_to_drive_through(points, limits, yaw, heading is not None)):
+            points = yield from self.try_to_drive_through(points, limits, yaw, heading is not None)
+            if not points:
                 return
             self.say("waiting, Nav2 found no way")
             yield from self.pause(5)
         raise JobFailed(f"Nav2 found no way to {points[-1].name}")
 
     def try_to_drive_through(self, points: list, limits, yaw: float, turn: bool):
-        """Returns whether the robot has arrived. ``turn`` says that it matters where the robot looks then."""
+        """Returns the points that are left, or none if the robot has arrived.
+
+        The points that it has passed are not among them: it has given their zones back, so it must not return there.
+        ``turn`` says that it matters where the robot looks in the end.
+        """
         self.navigator.limit_publisher.publish(SpeedLimit(percentage=True, speed_limit=100 * limits[0] / FAST[0]))
         request = NavigateThroughPoses.Goal(behavior_tree=str(CONFIG / "follow_road.xml"))
         for point in points:
@@ -235,7 +274,7 @@ class Transporter(ShelfTransport):
         answer = self.through.send_goal_async(request)
         yield from self.wait_until(answer.done, 10, "Nav2")
         if not answer.result().accepted:
-            return False
+            return points
         self.navigator.goal, self.navigator.close_since = answer.result(), None
         result = self.navigator.goal.get_result_async()
         start, passed = self.now, 0
@@ -252,10 +291,12 @@ class Transporter(ShelfTransport):
                 if turn:
                     here = np.array([*self.own_pose[:2], yaw])
                     yield from self.drive_to(lambda: self.to_odom(here), CAREFUL)
-                return True
+                return []
             yield
         self.navigator.goal = None
-        return result.result().status == GoalStatus.STATUS_SUCCEEDED
+        if result.result().status == GoalStatus.STATUS_SUCCEEDED:
+            return []
+        return points[passed:] or points[-1:]
 
     def reserve(self, zone: str):
         if zone in self.zones:

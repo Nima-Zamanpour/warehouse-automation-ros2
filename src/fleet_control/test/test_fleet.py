@@ -116,6 +116,53 @@ def test_a_failed_order_frees_the_robot(scheduler):
     assert scheduler.shelves == {"stock1": "a", "stock2": "b"}
 
 
+def test_a_broken_robot_gets_no_orders(scheduler):
+    scheduler.robots["amr1"].out_of_order = True
+    order = scheduler.add("stock1", "line1")
+    assert scheduler.assign() == [order] and order.robot == "amr2"
+    scheduler.robots["amr1"].out_of_order = False
+    second = scheduler.add("stock2", "line2")
+    assert scheduler.assign() == [second] and second.robot == "amr1"
+
+
+def test_another_robot_takes_over_an_order(scheduler):
+    order, later = scheduler.add("stock1", "line1"), scheduler.add("stock2", "line1")
+    assert scheduler.assign() == [order] and order.robot == "amr1"
+    assert scheduler.fail(order)
+    scheduler.robots["amr1"].out_of_order = True
+    assert scheduler.assign() == [order] and order.robot == "amr2"  # it is still the first in the queue
+    assert not scheduler.fail(order)  # two robots have tried
+    assert scheduler.orders == [later]
+
+
+def test_an_order_that_was_not_accepted_waits_again(scheduler):
+    order = scheduler.add("stock1", "line1")
+    for _ in range(3):
+        assert scheduler.assign() == [order]
+        scheduler.put_back(order)
+        assert order.robot is None and scheduler.robots["amr1"].order is None
+    assert not order.handed_over
+
+
+def test_nobody_takes_over_after_the_robot_was_at_the_shelf(scheduler):
+    # The robot can already have lifted the shelf, long before it says "picked up"
+    order = scheduler.add("stock1", "line1")
+    scheduler.assign()
+    order.at_shelf = True
+    assert not scheduler.fail(order)
+    assert scheduler.orders == [] and scheduler.robots["amr1"].order is None
+
+
+def test_a_shelf_keeps_its_name(scheduler):
+    for source, goal in (("stock1", "line1"), ("line1", "storing"), ("storing", "full1")):
+        order = scheduler.add(source, goal)
+        assert scheduler.assign() == [order]
+        scheduler.picked_up(order)
+        assert "a" not in scheduler.shelves.values()  # it is on its way
+        scheduler.finish(order, True)
+        assert scheduler.shelves == {goal: "a", "stock2": "b"}
+
+
 def test_orders_that_make_no_sense(scheduler):
     with pytest.raises(ValueError):
         scheduler.add("stock1", "nowhere")

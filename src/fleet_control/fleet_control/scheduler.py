@@ -40,6 +40,9 @@ class Order:
     number: int
     robot: str | None = None
     data: object = None  # whatever the caller needs to answer
+    shelf: str | None = None  # name of the shelf, while a robot carries it
+    at_shelf: bool = False  # from here on, the robot may have moved or lifted the shelf
+    handed_over: bool = False  # it already comes from a robot that failed
 
 
 @dataclass
@@ -49,6 +52,7 @@ class Robot:
     at_home: bool = True
     order: Order | None = None
     connected: bool = False
+    out_of_order: bool = False  # it gets no orders until a person has put it back into service
 
 
 @dataclass
@@ -92,7 +96,7 @@ class Scheduler:
         for order in self.orders:
             if order.robot is not None or not self.can_start(order):
                 continue
-            free = [robot for robot in self.robots.values() if robot.connected and robot.order is None]
+            free = [r for r in self.robots.values() if r.connected and not r.out_of_order and r.order is None]
             if not free:
                 break
             target = self.roads.places[order.source].road
@@ -103,7 +107,25 @@ class Scheduler:
 
     def picked_up(self, order: Order) -> None:
         """The robot has lifted the shelf, so the source is free for the next one."""
-        self.shelves.pop(order.source, None)
+        order.shelf = self.shelves.pop(order.source, None)
+
+    def put_back(self, order: Order) -> None:
+        """The robot did not accept the order. It keeps its place in the queue and waits for the next free robot."""
+        self.robots[order.robot].order = None
+        order.robot = None
+
+    def fail(self, order: Order) -> bool:
+        """The robot has failed. Returns whether another one can do the order.
+
+        Only on the way to the shelf: later, the shelf may stand somewhere else, or still be on the robot. And only
+        once: if two robots fail with the same order, a third one would probably fail too.
+        """
+        if order.at_shelf or order.handed_over:
+            self.finish(order, False)
+            return False
+        order.handed_over = True
+        self.put_back(order)
+        return True
 
     def finish(self, order: Order, success: bool) -> None:
         self.orders.remove(order)
@@ -111,7 +133,7 @@ class Scheduler:
             self.robots[order.robot].order = None
         if success:
             shelf = self.shelves.pop(order.source, None)
-            self.shelves[order.goal] = shelf or order.source
+            self.shelves[order.goal] = order.shelf or shelf or order.source
 
     def _distance(self, robot: Robot, target: str) -> float:
         extra = 0.0

@@ -137,11 +137,16 @@ robot with the lidar. SLAM does not get to see it, because it would draw the rob
 gives the oldest order that can start to the closest free robot. An order starts only when its shelf is there and its
 goal is free.
 
+A robot that fails gets no more orders. If it was still on its way to the shelf, another robot does its order. It still
+blocks its zone, so a person has to take the shelf off it and bring it to its home. After that,
+`ros2 service call /amr1/return_to_service std_srvs/srv/Trigger` puts it back into service.
+
 **Conveyor network.** 31 belts, each with a light barrier and room for one bin. A bin only moves on when the next belt is
 empty and reserved for it. So bins never touch, and they queue on their own. The merge works like a crossing with a
 traffic light: if bins wait on both sides, the sides take turns, and a lamp on each side shows green or red. If a bin
-does not arrive in time, the network stops and reports where it is stuck. The rules are in a C++ class without ROS, which
-has its own tests.
+does not arrive in time, the network stops and reports where it is stuck. It also stops for a bin without cubes, or of
+unknown colour, before that gets into a lane. Take the bin away and call the service `network/reset`. The rules are in a
+C++ class without ROS, which has its own tests.
 
 **One colour for each bin.** The bins start with mixed cubes. The camera counts them, and the arm takes out all colours
 except the most frequent one. The cubes in the boxes are not used to fill up other bins.

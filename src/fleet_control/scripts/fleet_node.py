@@ -18,6 +18,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.task import Future
+from std_msgs.msg import Bool
 
 
 class Fleet(Node):
@@ -34,6 +35,9 @@ class Fleet(Node):
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.shelf_publisher = self.create_publisher(ShelfList, "fleet/shelves", latched)
         self.publish_shelves()
+        for name in self.robots:
+            on_message = lambda message, name=name: self.on_out_of_order(name, message.data)  # noqa: E731
+            self.create_subscription(Bool, f"/{name}/out_of_order", on_message, latched)
         self.create_timer(0.5, self.assign)
         self.get_logger().info(f"Fleet control ready for {', '.join(self.robots)}")
 
@@ -58,7 +62,7 @@ class Fleet(Node):
         self.get_logger().info(f"Order {order.number}: {order.source} to {order.goal}")
         answer = await order.data[1]
         if answer is None:
-            result.error = ErrorCode(value=ErrorCode.MOTION_FAILED, message="The robot did not accept the order")
+            result.error = ErrorCode(value=ErrorCode.MOTION_FAILED, message="The robot gave no answer")
         else:
             result = answer
         if result.error.value == ErrorCode.NONE:
@@ -66,6 +70,18 @@ class Fleet(Node):
         else:
             handle.abort()
         return result
+
+    def on_out_of_order(self, name: str, out_of_order: bool) -> None:
+        robot = self.scheduler.robots[name]
+        if out_of_order and not robot.out_of_order:
+            self.get_logger().error(
+                f"{name} is out of order and gets no more orders. It still blocks its part of the road. Bring it to "
+                f"its home without a shelf, then call /{name}/return_to_service"
+            )
+        elif robot.out_of_order and not out_of_order:
+            self.get_logger().info(f"{name} is back in service")
+            robot.road, robot.at_home = self.scheduler.roads.homes[name].road, True
+        robot.out_of_order = out_of_order
 
     def assign(self) -> None:
         for name, client in self.robots.items():
@@ -94,7 +110,9 @@ class Fleet(Node):
         return message
 
     def on_feedback(self, order, feedback) -> None:
-        if feedback.phase == "picked up":
+        if feedback.phase == "looking for the legs of the shelf":
+            order.at_shelf = True
+        elif feedback.phase == "picked up":
             self.scheduler.picked_up(order)
             self.measured.pop(order.source, None)
             self.publish_shelves()
@@ -102,18 +120,22 @@ class Fleet(Node):
 
     def on_accepted(self, order, handle) -> None:
         if not handle.accepted:
-            self.done(order, None)
+            self.get_logger().warning(f"{order.robot} did not accept order {order.number}, which now waits again")
+            self.scheduler.put_back(order)
             return
         handle.get_result_async().add_done_callback(lambda future: self.done(order, future.result()))
 
     def done(self, order, answer) -> None:
         success = answer is not None and answer.status == GoalStatus.STATUS_SUCCEEDED
-        self.scheduler.finish(order, success)
+        robot = self.scheduler.robots[order.robot]
         if success:
+            self.scheduler.finish(order, True)
             self.measured[order.goal] = answer.result.shelf
             self.publish_shelves()
-        self.scheduler.robots[order.robot].road = self.scheduler.roads.places[order.goal].road
-        self.scheduler.robots[order.robot].at_home = False
+            robot.road, robot.at_home = self.scheduler.roads.places[order.goal].road, False
+        elif self.scheduler.fail(order):
+            self.get_logger().warning(f"{robot.name} failed on its way. Order {order.number} waits for another robot")
+            return
         self.get_logger().info(f"Order {order.number} is {'done' if success else 'failed'}")
         order.data[1].set_result(None if answer is None else answer.result)
 

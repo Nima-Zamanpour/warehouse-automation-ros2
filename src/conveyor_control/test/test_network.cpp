@@ -159,6 +159,61 @@ TEST(Network, WaitsForTheColor)
   EXPECT_FALSE(network.wants_color());
 }
 
+// As in network.yaml: every lane is only for its colour
+const std::vector<Network::Zone> LANES{
+  {"scan", 180, false}, {"to_green", 180, true}, {"to_yellow", 180, true}, {"green", -90, false},
+  {"yellow", -90, false}};
+const std::vector<std::string> LANE_LINKS{
+  "in > scan > to_green > green green", "to_green > to_yellow yellow", "to_yellow > yellow"};
+
+TEST(Network, YellowBinsGoToTheYellowLane)
+{
+  Network network(LANES, LANE_LINKS, "scan", 5.0);
+  network.step(0.0, {{"stop_scan", true}}, {});
+  network.set_color("yellow");
+  network.step(0.1, {{"stop_scan", true}}, {});
+  network.step(1.0, {{"stop_to_green", true}}, {});
+  EXPECT_EQ(network.state(2), State::RECEIVING);  // to_yellow
+  network.step(2.0, {{"stop_to_yellow", true}}, {});
+  EXPECT_EQ(network.state(4), State::RECEIVING);  // yellow
+  network.step(3.0, {{"stop_yellow", true}}, {});
+  EXPECT_EQ(network.state(4), State::OCCUPIED);
+  EXPECT_EQ(network.color(4), "yellow");
+  EXPECT_EQ(network.fault(), "");
+}
+
+TEST(Network, StopsForABinWithoutCubes)
+{
+  Network network(LANES, LANE_LINKS, "scan", 5.0);
+  network.step(0.0, {{"stop_scan", true}}, {});
+  network.set_color("none");
+  network.step(0.1, {{"stop_scan", true}}, {});
+  network.step(1.0, {{"stop_to_green", true}}, {});
+  EXPECT_EQ(network.fault(), "There is no lane for the bin without cubes at to_green. Take it away");
+  EXPECT_EQ(network.state(2), State::EMPTY);  // to_yellow
+}
+
+TEST(Network, StopsForABinOfUnknownColorAfterARestart)
+{
+  Network network(LANES, LANE_LINKS, "scan", 5.0);
+  const std::string fault = "There is no lane for the bin of unknown colour at to_green. Take it away";
+  network.step(0.0, {{"stop_to_green", true}}, {});
+  EXPECT_EQ(network.fault(), fault);
+
+  // It is still there
+  network.reset();
+  network.step(1.0, {{"stop_to_green", true}}, {});
+  EXPECT_EQ(network.fault(), fault);
+
+  // Now somebody has taken it away
+  network.step(2.0, {{"stop_to_green", false}}, {});
+  EXPECT_EQ(network.fault(), fault);
+  network.reset();
+  network.step(3.0, {{"stop_to_green", false}}, {});
+  EXPECT_EQ(network.fault(), "");
+  EXPECT_EQ(network.state(1), State::EMPTY);  // to_green
+}
+
 TEST(Network, StopsWhenABinIsStuck)
 {
   Plant plant;

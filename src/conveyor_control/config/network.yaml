@@ -48,7 +48,8 @@
       yellow_c: {x: -5.65, y: 12.425, yaw: -90.0, length: 0.81, width: 0.5}
       yellow_d: {x: -5.65, y: 11.615, yaw: -90.0, length: 0.81, width: 0.5}
 
-    # Where a bin can go next. A colour means: only bins of this colour. The first link that fits counts.
+    # Where a bin can go next. A colour means: only bins of this colour. The first link that fits counts. If none
+    # fits, the network stops with a fault. So a bin without cubes, or of unknown colour, never gets into a wrong lane.
     # "line1" and "line2" are the sorting lines, which hand their bins over.
     links:
       - line1 > line1_a > line1_b > line1_c > line1_d > merge
@@ -56,7 +57,8 @@
       - merge > main_c > main_d > scan > main_e > to_blue
       - to_blue > blue_a blue
       - to_blue > to_green > green_a green
-      - to_green > to_yellow > yellow_a
+      - to_green > to_yellow yellow
+      - to_yellow > yellow_a
       - blue_a > blue_b > blue_c > blue_d
       - green_a > green_b > green_c > green_d
       - yellow_a > yellow_b > yellow_c > yellow_d

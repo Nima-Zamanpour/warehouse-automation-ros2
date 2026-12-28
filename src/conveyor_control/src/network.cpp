@@ -92,6 +92,7 @@ std::vector<std::string> Network::barriers() const
 void Network::step(
   double time, const std::map<std::string, bool> & blocked, const std::map<std::string, bool> & offers)
 {
+  blocked_ = blocked;
   if (!started_) {
     // Bins that already stand in front of a light barrier when the program starts
     started_ = true;
@@ -106,6 +107,9 @@ void Network::step(
   }
   finish_transfers(time, blocked);
   clear_ends(time, blocked);
+  if (fault_.empty()) {
+    check_ways();
+  }
   if (fault_.empty()) {
     start_transfers(time, offers);
   }
@@ -165,6 +169,29 @@ std::optional<size_t> Network::next_link(size_t zone) const
     }
   }
   return std::nullopt;
+}
+
+// A bin waits here, and no link is for its colour. In the scan zone, a bin without a colour only waits for the camera.
+bool Network::has_no_way(size_t zone) const
+{
+  const Place & place = places_[zone];
+  const bool is_end =
+    std::none_of(links_.begin(), links_.end(), [zone](const Link & link) { return link.from == zone; });
+  const bool is_scanned = zones_[zone].name != scan_zone_ || !place.color.empty();
+  return place.state == State::OCCUPIED && !is_end && is_scanned && !next_link(zone);
+}
+
+void Network::check_ways()
+{
+  for (size_t zone = 0; zone < zones_.size(); ++zone) {
+    if (has_no_way(zone)) {
+      const auto & color = places_[zone].color;
+      const std::string bin =
+        color.empty() ? "bin of unknown colour" : color == "none" ? "bin without cubes" : "bin with " + color;
+      fault_ = "There is no lane for the " + bin + " at " + zones_[zone].name + ". Take it away";
+      return;
+    }
+  }
 }
 
 void Network::start_transfers(double time, const std::map<std::string, bool> & offers)
@@ -233,6 +260,14 @@ void Network::reset()
     return;
   }
   fault_.clear();
+  for (size_t zone = 0; zone < zones_.size(); ++zone) {
+    const bool is_there = std::any_of(links_.begin(), links_.end(), [&](const Link & link) {
+      return link.to == zone && is_blocked(blocked_, link.barrier);
+    });
+    if (has_no_way(zone) && !is_there) {
+      places_[zone] = Place();
+    }
+  }
   for (auto & link : links_) {
     link.started = std::numeric_limits<double>::infinity();  // no time limit for this one
   }

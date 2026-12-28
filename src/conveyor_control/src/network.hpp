@@ -44,7 +44,7 @@ public:
   // Whether the inlet may move its bin. This ends when the bin has arrived.
   bool is_ready(const std::string & inlet) const;
 
-  // Continue after a fault, when somebody has freed the bin
+  // Continue after a fault, when somebody has freed the bin, or taken it away if there was no way for it
   void reset();
 
   const std::string & fault() const { return fault_; }  // empty: none
@@ -78,6 +78,8 @@ private:
   void add_link(const std::string & from, const std::string & to, const std::string & color);
   std::optional<size_t> find(const std::string & zone) const;
   std::optional<size_t> next_link(size_t zone) const;
+  bool has_no_way(size_t zone) const;
+  void check_ways();
   void finish_transfers(double time, const std::map<std::string, bool> & blocked);
   void clear_ends(double time, const std::map<std::string, bool> & blocked);
   void start_transfers(double time, const std::map<std::string, bool> & offers);
@@ -86,6 +88,7 @@ private:
   std::vector<Place> places_;
   std::vector<Link> links_;
   std::vector<std::string> inlets_;
+  std::map<std::string, bool> blocked_;  // the light barriers in the last cycle
   std::string scan_zone_, fault_;
   double timeout_;
   unsigned transfers_ = 0;

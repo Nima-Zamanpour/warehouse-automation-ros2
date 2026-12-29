@@ -10,9 +10,10 @@ these to the other side of the warehouse.
 
 Built with ROS 2 Jazzy, MoveIt 2, Nav2, BehaviorTree.CPP, OpenCV and MuJoCo. It runs in Docker and needs no GPU.
 
-![The mobile robots, the two sorting lines, the conveyor network and the storing arm at work](docs/demo.gif)
+![The mobile robots, two arms that sort one bin together, the conveyor network and the storing arm at work](docs/demo.gif)
 
-[The same as a video](docs/demo.mp4). There, the number on the right is the playback speed. The GIF is 1.6 times faster.
+[The same as a video](docs/demo.mp4). There, the number on the right is the playback speed. The GIF is 1.7 times faster.
+Line 1 has a second sorting arm here (`two_arms:=true`).
 
 ## Related project
 
@@ -90,7 +91,10 @@ error code to the blackboard, and the tree decides what it means:
 
 - The whole warehouse with 12 bins and 33 cubes, about 24 minutes of simulated time in 15 minutes on a laptop. All bins
   ended in two full shelves, each bin with cubes of one colour, and the 13 other cubes in the right boxes. The robots drove
-  six orders. The video shows this run.
+  six orders.
+- The same with two sorting arms on line 1 and 80 cubes, about 24 minutes of simulated time in 20 minutes. Again, all 12
+  bins had cubes of one colour, and the 28 other cubes were in the right boxes. The two arms stayed at least 18 cm apart.
+  The video shows this run.
 - The storing arm alone, five times with different cubes and places of the shelf: all 30 bins were stored, and the shelf
   moved less than 1 cm.
 - The mobile robots alone with four orders, three times. The conveyor network with four different mixes of bins, and one
@@ -106,8 +110,8 @@ storing arm still saw the bins of the first shelf when the second one was there.
 of real time which points of the road a robot has passed. When the simulation ran at twice the normal speed, the robots
 turned around for points that they had already left behind.
 
-GitHub builds everything from zero after each push, and runs the unit tests, the conveyor network, one arm and one line.
-The scenes with mobile robots are only tested locally, with `./cell.sh test`.
+GitHub builds everything from zero after each push, and runs the unit tests, the conveyor network, one arm, one line
+and the two sorting arms. The scenes with mobile robots are only tested locally, with `./cell.sh test`.
 
 The system tests compare the result with the true positions in the simulation. The cell itself does not know these.
 
@@ -115,7 +119,7 @@ The system tests compare the result with the true positions in the simulation. T
 
 | Package | Content |
 |---|---|
-| `isaacimi/` | The simulator: MuJoCo, USD scenes, robots with ROS 2 plugins, and the mobile robot with SLAM and Nav2. Its branch `fixed-arms` adds arms, suction cups, conveyor belts, light barriers and a depth camera |
+| `isaacimi/` | The simulator: MuJoCo, USD scenes, robots with ROS 2 plugins, and the mobile robot with SLAM and Nav2. Its branch `faster-simulation` adds arms, suction cups, conveyor belts, light barriers and a depth camera |
 | `src/cell_description` | URDF files of the arms and conveyors, the scenes and the programs that write them, the textures, and the keep-out maps |
 | `src/cell_interfaces` | The actions, messages and error codes |
 | `src/fleet_control` | Python: scheduler, road zones, and `move_shelf` for each mobile robot |

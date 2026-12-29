@@ -5,3 +5,4 @@ string color
 ErrorCode error
 ---
 string phase
+bool out_of_bin   # the arm has left the bin with the cube, so another arm or the camera can have it

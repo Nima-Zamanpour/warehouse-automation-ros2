@@ -12,9 +12,11 @@ from cube_sorting.camera import Camera
 from geometry_msgs.msg import PoseStamped
 from rclpy.action import ActionServer
 from rclpy.callback_groups import ReentrantCallbackGroup
-from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.task import Future
+
+from isaacimi.ros_tools import spin
 
 BELT, RIM = 0.75, 0.95  # m, heights of a belt, and of the rim of a bin on it
 SHELF_RIM = 1.49  # m
@@ -131,10 +133,8 @@ class TopView(Node):
 
 def main() -> None:
     rclpy.init()
-    executor = MultiThreadedExecutor(2)
-    executor.add_node(TopView())
     try:
-        executor.spin()
+        spin(TopView())
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
 

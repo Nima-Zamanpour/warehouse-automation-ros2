@@ -20,6 +20,8 @@ from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.task import Future
 from std_msgs.msg import Bool
 
+from isaacimi.ros_tools import spin
+
 
 class Fleet(Node):
     def __init__(self) -> None:
@@ -143,7 +145,7 @@ class Fleet(Node):
 def main() -> None:
     rclpy.init()
     try:
-        rclpy.spin(Fleet())
+        spin(Fleet())
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
 

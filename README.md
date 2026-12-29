@@ -151,6 +151,15 @@ C++ class without ROS, which has its own tests.
 **One colour for each bin.** The bins start with mixed cubes. The camera counts them, and the arm takes out all colours
 except the most frequent one. The cubes in the boxes are not used to fill up other bins.
 
+**Two sorting arms.** With `two_arms:=true`, line 1 has a second arm on the other side of the belt, and each of its bins has
+ten cubes, seven of them in one colour. The second arm is the same as the first one, turned by 180 degrees, so both have
+the same settings. `sorting_team` gives each cube to a free arm. Only one arm may be above the bin: the next one starts
+when the first one is above its own box. If an arm cannot move away from the bin, only this arm may try again.
+
+**Speed.** The physics is C++ (MuJoCo) and needs only a small part of the time. With about 70 programs on one computer, the
+messages cost more. So [setup.sh](docker/setup.sh) sends each message only to those who listen, the clock ticks every 20 ms
+(`clock_dt` in the scenes), and a second process sends the frequent messages of the simulation.
+
 **Storing.** A bin has less than 1 cm of space on each side in the lowest level. So a camera above the shelf measures
 where its frame really is, to about 1 mm. The arm pushes the bin in straight, between the front posts, then moves it to
 the side and puts it down. A bin only counts as arrived when two pictures in a row show it at the same place. Every

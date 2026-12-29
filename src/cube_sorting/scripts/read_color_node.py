@@ -9,6 +9,8 @@ from cube_sorting.detector import color_of_bin
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 
+from isaacimi.ros_tools import spin
+
 
 class ReadColorNode(Node):
     def __init__(self) -> None:
@@ -28,7 +30,7 @@ class ReadColorNode(Node):
 def main() -> None:
     rclpy.init()
     try:
-        rclpy.spin(ReadColorNode())
+        spin(ReadColorNode())
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
 

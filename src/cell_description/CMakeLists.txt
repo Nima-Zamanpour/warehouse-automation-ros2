@@ -24,7 +24,10 @@ add_custom_command(
 # A line that hands its bins over to the network. The feeder is a longer one, to test the network without arms.
 set(LINE_ARGUMENTS "outfeed:=false")
 set(FEEDER_ARGUMENTS "outfeed:=false" "first:=-1.40")
-foreach(name line feeder)
+# With a second sorting arm, for the factory and for the station
+set(LINE_TWO_ARMS_ARGUMENTS "outfeed:=false" "mast:=1.15")
+set(TWO_ARMS_ARGUMENTS "mast:=1.15")
+foreach(name line feeder line_two_arms two_arms)
   string(TOUPPER ${name} KEY)
   set(CONVEYOR ${CMAKE_CURRENT_BINARY_DIR}/conveyor_${name}.urdf)
   add_custom_command(

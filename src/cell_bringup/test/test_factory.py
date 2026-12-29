@@ -1,6 +1,7 @@
 """Everything together: two lines empty their shelves, the network sorts the bins, and the storing arm fills a shelf.
 
 The default is one bin per line. With SLOTS=all, each line takes all six bins, and two shelves get full.
+With TWO_ARMS=true, line 1 has a second sorting arm and ten cubes in each bin.
 """
 
 import math
@@ -23,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from sorting import Truth, misplaced  # noqa: E402
 
 ALL = "top_left;top_right;middle_left;middle_right;bottom_left;bottom_right"
+TWO_ARMS = os.environ.get("TWO_ARMS", "false")
 SLOTS = os.environ.get("SLOTS", "top_left").replace("all", ALL)
 STORE = ["top_left", "middle_left", "bottom_left", "top_right", "middle_right", "bottom_right"]
 COLORS = ("blue", "green", "yellow")
@@ -46,7 +48,9 @@ def generate_test_description():
         [
             IncludeLaunchDescription(
                 [FindPackageShare("cell_bringup"), "/launch/factory.launch.py"],
-                launch_arguments={"headless": "true", "speed": "2", "seed": os.environ.get("SEED", "1")}.items(),
+                launch_arguments={
+                    "headless": "true", "speed": "2", "seed": os.environ.get("SEED", "1"), "two_arms": TWO_ARMS,
+                }.items(),
             ),
             launch_testing.actions.ReadyToTest(),
         ]
@@ -99,10 +103,12 @@ class TestFactory(unittest.TestCase):
             for cube in inside:
                 del cubes[cube]
         sorted_out = 0
-        for x, y in FEET.values():
+        for line, (x, y) in FEET.items():
+            two_arms = line == "line1" and TWO_ARMS == "true"
             # Some cubes only came along: their bin is still in the shelf
-            local = {n: (c[0] - x, c[1] - y, c[2]) for n, c in cubes.items() if -1.3 < c[0] - x < -0.3 and c[1] > 5.5}
-            self.assertEqual(misplaced(local), {})
+            near = {n: (c[0] - x, c[1] - y, c[2]) for n, c in cubes.items() if abs(c[0] - x) < 1.3 and c[1] > 5.5}
+            local = {n: c for n, c in near.items() if c[0] < -0.3 or (two_arms and c[0] > 0.3)}
+            self.assertEqual(misplaced(local, two_arms), {})
             sorted_out += len(local)
         print(f"{in_bins} cubes stayed in their bins, {sorted_out} cubes were sorted out")
         rclpy.shutdown()

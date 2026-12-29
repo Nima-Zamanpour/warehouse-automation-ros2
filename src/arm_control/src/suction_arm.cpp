@@ -143,19 +143,34 @@ void SuctionArm::start_from_here()
 
 void SuctionArm::go_straight(const std::vector<Isometry3d> & tools, double speed, Watch watch)
 {
-  std::vector<geometry_msgs::msg::Pose> waypoints;
-  for (const auto & tool : tools) {
-    waypoints.push_back(tf2::toMsg(tool));
+  go_straight_one_of({tools}, speed, watch);
+}
+
+void SuctionArm::go_straight_one_of(
+  const std::vector<std::vector<Isometry3d>> & ways, double speed, Watch watch)
+{
+  std::string blocked;  // why the first way is not free
+  for (const auto & tools : ways) {
+    std::vector<geometry_msgs::msg::Pose> waypoints;
+    for (const auto & tool : tools) {
+      waypoints.push_back(tf2::toMsg(tool));
+    }
+    start_from_here();
+    moveit_msgs::msg::RobotTrajectory trajectory;
+    const double done = arm_.computeCartesianPath(waypoints, 0.01, trajectory, true);
+    if (done >= 0.999) {
+      if (!blocked.empty()) {
+        RCLCPP_INFO(node_->get_logger(), "Taking another way. %s", blocked.c_str());
+      }
+      execute(trajectory, speed, watch);
+      return;
+    }
+    if (blocked.empty()) {
+      blocked = "Only " + std::to_string(static_cast<int>(100 * done)) + " % of the straight way is free: " +
+        what_blocks(waypoints);
+    }
   }
-  start_from_here();
-  moveit_msgs::msg::RobotTrajectory trajectory;
-  const double done = arm_.computeCartesianPath(waypoints, 0.01, trajectory, true);
-  if (done < 0.999) {
-    throw Failure(
-      ErrorCode::NO_PATH, "Only " + std::to_string(static_cast<int>(100 * done)) + " % of the straight way is free: " +
-        what_blocks(waypoints));
-  }
-  execute(trajectory, speed, watch);
+  throw Failure(ErrorCode::NO_PATH, blocked);
 }
 
 // Follows the way again without regard to obstacles, and looks for the first contact

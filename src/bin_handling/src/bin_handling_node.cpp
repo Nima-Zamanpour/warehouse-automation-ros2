@@ -175,7 +175,13 @@ private:
 
     report(goal, "Carrying the bin");
     hold_object(SAFE);
-    go_straight(route_to(transform({0, 0, ABOVE}) * face), CARRY_SPEED, Watch::LOSS);
+    const Isometry3d above = transform({0, 0, ABOVE}) * face;
+    // If the shelf stands too close, the forearm has no space beside the pedestal at the height of the lowest bins
+    Isometry3d raised = current_face();
+    raised.translation().z() = above.translation().z();
+    auto second = route_to(above, raised.translation().z());
+    second.insert(second.begin(), tool_at(raised));
+    go_straight_one_of({route_to(above, current_face().translation().z()), second}, CARRY_SPEED, Watch::LOSS);
 
     report(goal, "Putting the bin down");
     hold_object(TIGHT);
@@ -250,10 +256,16 @@ private:
     for (const auto & via : store_via_points_) {
       route.push_back(tool_at(at_via_point(via, height)));
     }
-    route.push_back(tool_at(at_via_point(store_via_points_.back(), final_height)));
     const Isometry3d outside = shelf * transform({EXIT_X, slot.exit_y, slot.face.z() + slot.lift}, slot.yaw);
+    Isometry3d raised = outside;
+    raised.translation().z() = height;
+    // As in place(): the second way changes the height in front of the shelf, for the lowest bins
+    auto second = route;
+    route.push_back(tool_at(at_via_point(store_via_points_.back(), final_height)));
     route.push_back(tool_at(outside));
-    go_straight(route, CARRY_SPEED, Watch::LOSS);
+    second.push_back(tool_at(raised));
+    second.push_back(tool_at(outside));
+    go_straight_one_of({route, second}, CARRY_SPEED, Watch::LOSS);
 
     report(goal, "Putting the bin into the shelf");
     hold_object(IN_SHELF);
@@ -301,10 +313,9 @@ private:
 
   // A planned way would tilt the bin, and its content would fall out. This route keeps it upright: it passes the via
   // points at the height of the start, changes the height at the first one, and only turns to the left and right.
-  std::vector<Isometry3d> route_to(const Isometry3d & goal)
+  std::vector<Isometry3d> route_to(const Isometry3d & goal, double height)
   {
     std::vector<Isometry3d> route;
-    double height = current_face().translation().z();
     for (const auto & via : via_points_) {
       route.push_back(tool_at(at_via_point(via, height)));
       if (height != goal.translation().z()) {

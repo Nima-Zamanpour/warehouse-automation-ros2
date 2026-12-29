@@ -100,7 +100,7 @@ def main() -> None:
         })  # fmt: skip
     scene = {
         "app": {"headless": False, "renderer": "RayTracedLighting", "livestream": False},
-        "world": {"stage_units_in_meters": 1.0, "physics_dt": 0.01, "rendering_dt": 0.02},
+        "world": {"stage_units_in_meters": 1.0, "physics_dt": 0.01, "rendering_dt": 0.02, "clock_dt": 0.02},
         "robot_plugins": [
             {"filepath": str(PLUGINS / "conveyor_plugins.py"), "classes": ["ConveyorPlugin", "CameraPlugin"]},
             {"filepath": str(PLUGINS / "arm_plugins.py"), "classes": ["TruePositionPlugin"]},

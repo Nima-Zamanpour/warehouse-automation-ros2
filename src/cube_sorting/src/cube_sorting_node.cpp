@@ -21,7 +21,7 @@ constexpr double SEARCH = 0.02;    // m, how far below the expected height to lo
 constexpr double RELEASE = 0.02;   // m, height from which a cube falls into its box
 constexpr double PITCH = 0.085;    // m, between two cubes in a box. Each layer has 3 x 3.
 
-constexpr double TOUCH_SPEED = 0.05, STRAIGHT_SPEED = 0.35, FREE_SPEED = 0.9;  // m/s
+constexpr double TOUCH_SPEED = 0.05, STRAIGHT_SPEED = 0.6, FREE_SPEED = 1.0;  // m/s
 
 struct Box
 {
@@ -60,7 +60,9 @@ public:
       try {
         sort(goal);
       } catch (const Failure &) {
-        clear_the_view();
+        if (!clear_the_view()) {
+          throw Failure(ErrorCode::BLOCKED, "The arm cannot move away from the bin");
+        }
         throw;
       }
     });
@@ -95,6 +97,10 @@ private:
     go_straight({at_height(current_tool(), TRAVEL)}, STRAIGHT_SPEED, Watch::LOSS);
     const Vector3d place = next_place(box);
     go_to(tool_at({place.x(), place.y(), TRAVEL}), Watch::LOSS);
+    auto feedback = std::make_shared<SortCube::Feedback>();
+    feedback->phase = "Above the box";
+    feedback->out_of_bin = true;
+    goal.publish_feedback(feedback);
     go_straight({tool_at(place + Vector3d(0, 0, CUBE + RELEASE))}, STRAIGHT_SPEED, Watch::LOSS);
     set_suction(false);
     ++box.count;
@@ -117,15 +123,17 @@ private:
     }
   }
 
-  // After a failure: the camera has to see the bin again
-  void clear_the_view()
+  // After a failure: the camera has to see the bin again, and the other arm needs the space
+  bool clear_the_view()
   {
     try {
       set_suction(false);
       rise();
       go_to("ready", Watch::NOTHING);
+      return true;
     } catch (const Failure & failure) {
       RCLCPP_WARN(node_->get_logger(), "The arm could not move back: %s", failure.what());
+      return false;
     }
   }
 

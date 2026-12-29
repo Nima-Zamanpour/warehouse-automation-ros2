@@ -10,6 +10,7 @@ from geometry_msgs.msg import PointStamped
 BOXES = {"blue": (-0.55, 3.30), "green": (-1.00, 3.15), "yellow": (-0.55, 2.10)}
 BOX_SIZE, BOX_FLOOR, BOX_RIM = 0.30, 0.56, 0.70
 EXIT = 3.68  # y of the light barrier behind the sorting place
+SORTING_Y = 2.7  # middle of a bin at the sorting place
 
 
 class Truth:
@@ -57,12 +58,13 @@ def cubes_in(bin_position, cubes: dict) -> set:
     return {n for n, c in cubes.items() if abs(c[0] - x) < 0.3 and abs(c[1] - y) < 0.2 and abs(c[2] - z) < 0.12}
 
 
-def misplaced(cubes: dict) -> dict:
-    """The cubes that are not in the box of their colour."""
+def misplaced(cubes: dict, two_arms: bool = False) -> dict:
+    """The cubes that are not in a box of their colour. The second arm has its own boxes, turned around the bin."""
     wrong = {}
     for name, (x, y, z) in cubes.items():
         box_x, box_y = BOXES[name.split("_")[0]]
-        inside = abs(x - box_x) < BOX_SIZE / 2 and abs(y - box_y) < BOX_SIZE / 2 and BOX_FLOOR < z < BOX_RIM
+        boxes = [(box_x, box_y), (-box_x, 2 * SORTING_Y - box_y)] if two_arms else [(box_x, box_y)]
+        inside = any(max(abs(x - u), abs(y - v)) < BOX_SIZE / 2 for u, v in boxes) and BOX_FLOOR < z < BOX_RIM
         if not inside:
             wrong[name] = (round(x, 3), round(y, 3), round(z, 3))
     return wrong

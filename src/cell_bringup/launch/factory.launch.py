@@ -1,6 +1,8 @@
 """The whole factory in one simulation: two mobile robots, two sorting lines, the conveyor network and the storing arm.
 
-    ros2 launch cell_bringup factory.launch.py [arms:=false] [headless:=true] [speed:=1] [seed:=1]
+    ros2 launch cell_bringup factory.launch.py [arms:=false] [headless:=true] [speed:=1] [seed:=1] [two_arms:=true]
+
+With two_arms, a second arm helps to sort on line 1. There, each bin has ten cubes, most of them in one colour.
 """
 
 import os
@@ -22,11 +24,12 @@ LINES = {"line1": ("2.5", "4.0"), "line2": ("6.3", "4.0")}  # foot of the bin ar
 
 
 def generate_launch_description():
-    arms = LaunchConfiguration("arms")
+    arms, two_arms = LaunchConfiguration("arms"), LaunchConfiguration("two_arms")
     make_scene = ExecuteProcess(
         cmd=[
             sys.executable, str(WORKSPACE / "src" / "cell_description" / "scripts" / "make_factory_scene.py"), SCENE,
             "--seed", LaunchConfiguration("seed"), "--arms", arms,
+            "--two-arms", IfElseSubstitution(two_arms, "line1", ""),
         ],
         output="screen",
     )  # fmt: skip
@@ -50,6 +53,7 @@ def generate_launch_description():
             DeclareLaunchArgument("speed", default_value="1"),
             DeclareLaunchArgument("seed", default_value="1"),
             DeclareLaunchArgument("arms", default_value="true", choices=["true", "false"]),
+            DeclareLaunchArgument("two_arms", default_value="false", choices=["true", "false"]),
             make_scene,
             RegisterEventHandler(OnProcessExit(target_action=make_scene, on_exit=start_simulation)),
             IncludeLaunchDescription(
@@ -63,7 +67,9 @@ def generate_launch_description():
                     *(
                         IncludeLaunchDescription(
                             [FindPackageShare("cell_bringup"), "/launch/line.launch.py"],
-                            launch_arguments={"line": line, "x": x, "y": y}.items(),
+                            launch_arguments={
+                                "line": line, "x": x, "y": y, "two_arms": two_arms if line == "line1" else "false",
+                            }.items(),
                         )
                         for line, (x, y) in LINES.items()
                     ),

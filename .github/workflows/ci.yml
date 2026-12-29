@@ -33,5 +33,11 @@ jobs:
       - name: "Simulation: one arm takes a bin out of the shelf"
         run: ./cell.sh launch_test src/cell_bringup/test/test_bin_arm.py
 
+      - name: "Simulation: the same arm, with a shelf that stands too close"
+        run: ./cell.sh env SLOT=bottom_right CLOSER=0.035 launch_test src/cell_bringup/test/test_bin_arm.py
+
       - name: "Simulation: a whole line sorts cubes"
         run: ./cell.sh launch_test src/cell_bringup/test/test_station.py
+
+      - name: "Simulation: two arms sort one bin together"
+        run: ./cell.sh launch_test src/cell_bringup/test/test_two_arms.py

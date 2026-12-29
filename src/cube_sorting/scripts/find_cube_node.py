@@ -10,6 +10,8 @@ from rclpy.action import ActionServer
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 
+from isaacimi.ros_tools import spin
+
 
 class FindCubeNode(Node):
     def __init__(self) -> None:
@@ -26,12 +28,9 @@ class FindCubeNode(Node):
             goal.abort()
             return result
         *images, header = picture
-        cubes = find_cubes(*images)
-        message = "The bin is empty"
-        if goal.request.one_color and cubes:
-            main = color_of_bin(*images)
-            cubes = [cube for cube in cubes if cube.color != main]
-            message = f"The bin has only {main} cubes"
+        main = color_of_bin(*images) if goal.request.one_color else "none"
+        cubes = find_cubes(*images, skip=main)
+        message = "The bin is empty" if main == "none" else f"The bin has only {main} cubes"
         if not cubes:
             result.error = ErrorCode(value=ErrorCode.NO_CUBE, message=message)
             goal.abort()
@@ -49,7 +48,7 @@ class FindCubeNode(Node):
 def main() -> None:
     rclpy.init()
     try:
-        rclpy.spin(FindCubeNode())
+        spin(FindCubeNode())
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
 

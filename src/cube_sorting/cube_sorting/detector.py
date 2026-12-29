@@ -1,5 +1,6 @@
 """Finds cubes in the colour and depth pictures of a camera that looks straight down into a bin."""
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import cv2
@@ -24,20 +25,26 @@ class Cube:
     score: float
 
 
-def find_cubes(color: np.ndarray, depth: np.ndarray, matrix: np.ndarray) -> list[Cube]:
-    """The best cube of each colour, the highest one first. ``color`` is RGB, ``matrix`` the camera matrix."""
-    cubes = []
-    for name, mask in _color_masks(color, depth, matrix).items():
-        if not mask.any():
-            continue
+def find_cubes(color: np.ndarray, depth: np.ndarray, matrix: np.ndarray, skip: str = "") -> list[Cube]:
+    """The best cube of each colour except ``skip``, the highest one first.
+
+    ``color`` is RGB, ``matrix`` the camera matrix.
+    """
+
+    def find(name: str, mask: np.ndarray) -> Cube | None:
         # Only the top side: the camera also sees the sides of the cubes, which are further away
         top = np.percentile(depth[mask], 2)
         mask &= depth < top + FLATNESS
         found = _fit_square(mask, CUBE * matrix[0, 0] / top)
-        if found:
-            u, v, score = found
-            x, y = (u - matrix[0, 2]) / matrix[0, 0], (v - matrix[1, 2]) / matrix[1, 1]
-            cubes.append(Cube(name, np.array([x * top, y * top, top]), score))
+        if not found:
+            return None
+        u, v, score = found
+        x, y = (u - matrix[0, 2]) / matrix[0, 0], (v - matrix[1, 2]) / matrix[1, 1]
+        return Cube(name, np.array([x * top, y * top, top]), score)
+
+    masks = {name: mask for name, mask in _color_masks(color, depth, matrix).items() if name != skip and mask.any()}
+    with ThreadPoolExecutor() as pool:  # OpenCV works outside of the lock of Python
+        cubes = [cube for cube in pool.map(find, masks.keys(), masks.values()) if cube]
     return sorted(cubes, key=lambda cube: (round(cube.position[2] / CUBE), -cube.score))
 
 
@@ -69,10 +76,17 @@ def _fit_square(mask: np.ndarray, size: float):
     Cubes of one colour that touch each other form one area. The best square is therefore full inside, and has as little
     as possible of the same colour around it: this is a cube at the end of a group, and never the seam between two.
     """
+    # The part of the picture with this colour is enough. The margin is as wide as the squares.
+    margin = int(np.ceil(size)) + 1
+    rows, columns = np.nonzero(mask.any(axis=1))[0], np.nonzero(mask.any(axis=0))[0]
+    if not rows.size:
+        return None
+    top, left = max(rows[0] - margin, 0), max(columns[0] - margin, 0)
+    image = mask[top : rows[-1] + margin + 1, left : columns[-1] + margin + 1].astype(np.float32)
     for covered in MIN_COVERED:
-        best = _best_place(mask.astype(np.float32), size, covered)
+        best = _best_place(image, size, covered)
         if best:
-            return best
+            return best[0] + left, best[1] + top, best[2]
     return None
 
 

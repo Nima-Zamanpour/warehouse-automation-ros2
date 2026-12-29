@@ -76,6 +76,8 @@ protected:
   void go_to(const Eigen::Isometry3d & tool, Watch watch);
   void go_to(const std::string & named_pose, Watch watch);
   void go_straight(const std::vector<Eigen::Isometry3d> & tools, double speed, Watch watch);
+  // Takes the first of these ways that is free
+  void go_straight_one_of(const std::vector<std::vector<Eigen::Isometry3d>> & ways, double speed, Watch watch);
 
   void set_suction(bool on);
   Eigen::Isometry3d current_tool();

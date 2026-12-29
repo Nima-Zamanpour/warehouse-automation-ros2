@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Runs the warehouse in Docker. Needs no GPU. On Windows, start it inside WSL.
 #   ./cell.sh build            build the Docker images and the ROS packages
-#   ./cell.sh factory          the whole warehouse (add seed:=2 for other cubes, headless:=true or speed:=2)
+#   ./cell.sh factory          the whole warehouse (add seed:=2 for other cubes, two_arms:=true for a second sorting
+#                              arm on line 1, headless:=true or speed:=2)
 #   ./cell.sh work             in a second terminal: start the work in the warehouse
 #   ./cell.sh cell             only one mobile robot and one line (same options, and rviz:=true)
-#   ./cell.sh station          only the arms and the conveyor, with a delivered shelf (same options)
+#   ./cell.sh station          only the arms and the conveyor, with a delivered shelf (same options, and two_arms:=true for
+#                              a second sorting arm. Then use tree:=StationOneColor)
 #   ./cell.sh storing          only the storing arm, with bins in the lanes (same options)
 #   ./cell.sh behavior         in a second terminal: run the behavior tree (add tree:=Station if only the station runs,
 #                              and slots:="top_left;top_right" for some of the bins)
@@ -49,7 +51,8 @@ case "${1:-bash}" in
   test)
     run python3 -m pytest -q src/cube_sorting/test src/bin_handling/test src/fleet_control/test
     run build/conveyor_control/test_network
-    for test in bin_arm station storing network cell fleet factory; do
+    run env SLOT=bottom_right CLOSER=0.035 launch_test src/cell_bringup/test/test_bin_arm.py  # a badly parked shelf
+    for test in bin_arm station two_arms storing network cell fleet factory; do
       run launch_test "src/cell_bringup/test/test_$test.py"
     done
     ;;

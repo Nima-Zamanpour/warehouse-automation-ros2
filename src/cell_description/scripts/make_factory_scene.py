@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Writes the scene of the whole factory: warehouse, shelves, mobile robots, sorting lines, network and storing arm.
 
-    make_factory_scene.py /tmp/cell/factory [--seed 1] [--arms false]     # writes factory.yaml and factory.usda
+    # Writes factory.yaml and factory.usda
+    make_factory_scene.py /tmp/cell/factory [--seed 1] [--arms false] [--two-arms line1]
 """
 
 import argparse
@@ -13,6 +14,7 @@ from pathlib import Path
 import yaml
 from make_network_scene import DESCRIPTION, LINES, PLUGINS, URDF, network_robot
 from make_storing_scene import PLACE, add_empty_shelf, new_stage, storing_robots
+from second_arm import second_arm, second_boxes
 
 ISAACIMI = DESCRIPTION.parents[1] / "isaacimi" / "examples"
 WAREHOUSE = DESCRIPTION.parent / "fleet_control" / "config" / "warehouse.yaml"
@@ -45,7 +47,7 @@ def _rename(value, name: str):
     return value
 
 
-def line_robots(cell: dict, line: str, position: tuple, arms: bool) -> list:
+def line_robots(cell: dict, line: str, position: tuple, arms: bool, two_arms: bool) -> list:
     """Conveyor, bin arm and sorter of cell.yaml for one line."""
     x, y = position
     robots = []
@@ -57,9 +59,11 @@ def line_robots(cell: dict, line: str, position: tuple, arms: bool) -> list:
         robot["position"] = [x + dx, y + dy, 0.0]
         robot["plugins"] = [plugin for plugin in robot["plugins"] if plugin["class"] != "TruePositionPlugin"]
         if name == "conveyor":
-            robot["usd_path"] = f"{URDF}/conveyor_line.urdf"
+            robot["usd_path"] = f"{URDF}/conveyor_line{'_two_arms' if two_arms else ''}.urdf"
             robot["plugins"][0]["params"] = {"belts": ["infeed"], "barriers": {"barrier_sorting": 0.6}}
         robots.append(robot)
+        if name == "sorter" and two_arms:
+            robots.append(second_arm(robot, f"{line}/sorter2", f"/World/{line}_sorter2", position))
     return robots
 
 
@@ -68,10 +72,15 @@ def main() -> None:
     parser.add_argument("output", type=Path, help="without a file extension")
     parser.add_argument("--seed", default="1")
     parser.add_argument("--arms", choices=["true", "false"], default="true")
+    parser.add_argument("--two-arms", default="", help="line1: two sorting arms there, and many cubes in its bins")
     arguments = parser.parse_args()
+    if arguments.two_arms not in ("", "line1"):
+        parser.error("only line1 can have two sorting arms")
     usd = arguments.output.with_suffix(".usda")
     make_shelf = Path(__file__).with_name("make_shelf.py")
     command = [sys.executable, str(make_shelf), str(usd), "--seed", arguments.seed, "--second"]
+    if arguments.two_arms:
+        command.append("--many")
     subprocess.run(command, check=True)
 
     cell = yaml.safe_load((DESCRIPTION / "scenes" / "cell.yaml").read_text())
@@ -99,11 +108,14 @@ def main() -> None:
         robots += storing_robots()
         props.append({"name": "empty_shelf", "usd_path": str(empty), "prim_path": "/World/empty"})
     for line, position in LINES.items():
-        robots += line_robots(cell, line, position, arguments.arms == "true")
+        two_arms = line == arguments.two_arms and arguments.arms == "true"
+        robots += line_robots(cell, line, position, arguments.arms == "true", two_arms)
         boxes = str(DESCRIPTION / "scenes" / "boxes.usda")
         props.append(
             {"name": f"{line}_boxes", "usd_path": boxes, "prim_path": f"/World/{line}_boxes", "position": [*position, 0.0]}
         )
+        if two_arms:
+            props.append(second_boxes(boxes, f"{line}_boxes2", f"/World/{line}_boxes2", position))
     environment = str(ISAACIMI / "environments" / Path(cell["scene"]["environment"]["usd_path"]).name)
     cell["scene"] = {
         "textures": str(DESCRIPTION / "textures" / "textures.yaml"),

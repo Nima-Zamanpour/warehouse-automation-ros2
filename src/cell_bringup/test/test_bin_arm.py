@@ -23,6 +23,8 @@ SLOT = os.environ.get("SLOT", "middle_left")
 OTHER_SLOT = "top_right" if SLOT != "top_right" else "top_left"
 SHELF_X = 1.4975
 WRONG_X = SHELF_X + float(os.environ.get("WRONG_X", "0.08"))
+# A robot does not park a shelf exactly. With CLOSER=0.03 the arm works as if it stood 3 cm closer.
+CLOSER = float(os.environ.get("CLOSER", "0"))
 
 
 @pytest.mark.launch_test
@@ -101,16 +103,17 @@ class TestBinHandling(unittest.TestCase):
         return self.node.create_timer(0.05, measure)
 
     def test_1_bin_from_shelf_to_conveyor(self):
-        shelf = pose(SHELF_X, 0.0, 0.0)
+        shelf = pose(SHELF_X - CLOSER, 0.0, 0.0)
         answer = self.send(self.take, TakeBin.Goal(shelf=shelf, slot="attic"))
         self.assertEqual(answer.result.error.value, ErrorCode.INVALID_GOAL)
         answer = self.send(self.place, PlaceBin.Goal(place=pose(0.0, 1.0, 0.75)))
         self.assertEqual(answer.result.error.value, ErrorCode.INVALID_GOAL)
 
         # With this wrong pose of the shelf, one of its legs seems to be in the way. The arm leaves the bin in its slot.
-        wrong = pose(WRONG_X, 0.0, 0.0)
-        answer = self.send(self.take, TakeBin.Goal(shelf=wrong, slot=SLOT))
-        self.assertEqual(answer.result.error.value, ErrorCode.NO_PATH, answer.result.error.message)
+        if not CLOSER:
+            wrong = pose(WRONG_X, 0.0, 0.0)
+            answer = self.send(self.take, TakeBin.Goal(shelf=wrong, slot=SLOT))
+            self.assertEqual(answer.result.error.value, ErrorCode.NO_PATH, answer.result.error.message)
 
         answer = self.send(self.take, TakeBin.Goal(shelf=shelf, slot=SLOT))
         self.assertEqual(answer.status, GoalStatus.STATUS_SUCCEEDED, answer.result.error.message)

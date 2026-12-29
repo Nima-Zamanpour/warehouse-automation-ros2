@@ -16,6 +16,11 @@
     <SubTree ID="EmptyShelf" shelf="world; 1.4975; 0; 0; 0" slots="{slots}" one_color="false"/>
   </BehaviorTree>
 
+  <!-- The same, but one colour stays in each bin -->
+  <BehaviorTree ID="StationOneColor">
+    <SubTree ID="EmptyShelf" shelf="world; 1.4975; 0; 0; 0" slots="{slots}" one_color="true"/>
+  </BehaviorTree>
+
   <!-- One line of the factory: order a full shelf, let one colour in each bin, and send the empty shelf to be filled -->
   <BehaviorTree ID="Line">
     <Sequence>

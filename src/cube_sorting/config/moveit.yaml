@@ -5,20 +5,21 @@ robot_description_kinematics:
     kinematics_solver_timeout: 0.05
 
 # The joints could turn further. With these limits, the elbow always points up and the gripper down.
+# The arm uses half of the velocity and 40 % of the acceleration.
 robot_description_planning:
   joint_limits:
-    sorter_shoulder_pan_joint: {has_position_limits: true, min_position: -3.1, max_position: 3.1, has_velocity_limits: true, max_velocity: 2.0,
-      has_acceleration_limits: true, max_acceleration: 5.0}
-    sorter_shoulder_lift_joint: {has_position_limits: true, min_position: -2.6, max_position: 0.0, has_velocity_limits: true, max_velocity: 2.0,
-      has_acceleration_limits: true, max_acceleration: 5.0}
-    sorter_elbow_joint: {has_position_limits: true, min_position: 0.05, max_position: 2.9, has_velocity_limits: true, max_velocity: 2.0,
-      has_acceleration_limits: true, max_acceleration: 5.0}
-    sorter_wrist_1_joint: {has_position_limits: true, min_position: -3.1, max_position: 0.5, has_velocity_limits: true, max_velocity: 2.0,
-      has_acceleration_limits: true, max_acceleration: 5.0}
-    sorter_wrist_2_joint: {has_position_limits: true, min_position: -3.09, max_position: -0.05, has_velocity_limits: true, max_velocity: 2.0,
-      has_acceleration_limits: true, max_acceleration: 5.0}
-    sorter_wrist_3_joint: {has_position_limits: true, min_position: -3.1, max_position: 3.1, has_velocity_limits: true, max_velocity: 2.0,
-      has_acceleration_limits: true, max_acceleration: 5.0}
+    sorter_shoulder_pan_joint: {has_position_limits: true, min_position: -3.1, max_position: 3.1, has_velocity_limits: true, max_velocity: 3.0,
+      has_acceleration_limits: true, max_acceleration: 8.0}
+    sorter_shoulder_lift_joint: {has_position_limits: true, min_position: -2.6, max_position: 0.0, has_velocity_limits: true, max_velocity: 3.0,
+      has_acceleration_limits: true, max_acceleration: 8.0}
+    sorter_elbow_joint: {has_position_limits: true, min_position: 0.05, max_position: 2.9, has_velocity_limits: true, max_velocity: 3.0,
+      has_acceleration_limits: true, max_acceleration: 8.0}
+    sorter_wrist_1_joint: {has_position_limits: true, min_position: -3.1, max_position: 0.5, has_velocity_limits: true, max_velocity: 3.0,
+      has_acceleration_limits: true, max_acceleration: 8.0}
+    sorter_wrist_2_joint: {has_position_limits: true, min_position: -3.09, max_position: -0.05, has_velocity_limits: true, max_velocity: 3.0,
+      has_acceleration_limits: true, max_acceleration: 8.0}
+    sorter_wrist_3_joint: {has_position_limits: true, min_position: -3.1, max_position: 3.1, has_velocity_limits: true, max_velocity: 3.0,
+      has_acceleration_limits: true, max_acceleration: 8.0}
   cartesian_limits: {max_trans_vel: 1.0, max_trans_acc: 2.0, max_trans_dec: -2.0, max_rot_vel: 1.5}
 
 # Between bin and boxes, there is nothing in the way. This planner moves all joints directly to their goal, so every

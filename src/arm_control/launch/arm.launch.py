@@ -17,8 +17,9 @@ from launch_ros.actions import Node
 
 
 def start_arm(context):
-    name, package, executable, namespace, rviz = (
-        LaunchConfiguration(key).perform(context) for key in ("name", "package", "executable", "namespace", "rviz")
+    name, package, executable, namespace, rviz, simulated = (
+        LaunchConfiguration(key).perform(context)
+        for key in ("name", "package", "executable", "namespace", "rviz", "simulated")
     )
     config = Path(get_package_share_directory(package)) / "config"
     urdf = Path(get_package_share_directory("cell_description")) / "urdf" / f"{name}.urdf"
@@ -26,7 +27,7 @@ def start_arm(context):
     # The name of a line, such as /line1, or nothing. The topics of the simulated arm are below it as well.
     line = context.launch_configurations.get("ros_namespace", "").rstrip("/")
     description = {
-        "robot_description": re.sub(r"(_topic\">)/", rf"\g<1>{line}/", urdf.read_text()),
+        "robot_description": re.sub(rf"(_topic\">)/{name}/", rf"\g<1>{line}/{simulated or name}/", urdf.read_text()),
     }
     semantic = {"robot_description_semantic": (config / f"{name}.srdf").read_text()}
     moveit = yaml.safe_load((config / "moveit.yaml").read_text())
@@ -96,6 +97,7 @@ def generate_launch_description():
             DeclareLaunchArgument("settings", default_value="station.yaml"),
             DeclareLaunchArgument("namespace", default_value=""),
             DeclareLaunchArgument("rviz", default_value="false"),
+            DeclareLaunchArgument("simulated", default_value="", description="name in the scene, if not the one above"),
             OpaqueFunction(function=start_arm),
         ]
     )

@@ -1,6 +1,6 @@
 /**/controller_manager:
   ros__parameters:
-    update_rate: 50  # Hz, below the rate of the simulated clock
+    update_rate: 50  # Hz, not above the rate of the simulated clock (clock_dt in the scenes)
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
     arm_controller:

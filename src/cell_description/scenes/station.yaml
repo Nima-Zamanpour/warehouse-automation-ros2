@@ -1,7 +1,7 @@
 # Both arms and the conveyor, with a shelf that has already been delivered. No warehouse and no transporter, so it starts
 # quickly. The bin arm is at the origin and looks along x. The launch file writes /tmp/cell/shelf.usda.
 app: {headless: false, renderer: RayTracedLighting, livestream: false}
-world: {stage_units_in_meters: 1.0, physics_dt: 0.01, rendering_dt: 0.02}
+world: {stage_units_in_meters: 1.0, physics_dt: 0.01, rendering_dt: 0.02, clock_dt: 0.02}
 
 robot_plugins:
   - filepath: ../../../isaacimi/examples/plugins/arm_plugins.py

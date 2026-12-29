@@ -10,7 +10,8 @@ app:
 world:
   stage_units_in_meters: 1.0
   physics_dt: 0.01
-  rendering_dt: 0.02
+  rendering_dt: 0.03
+  clock_dt: 0.02  # as often as the controllers of the arms run. Every message wakes up all programs.
 
 robot_plugins:
   - filepath: ../../../isaacimi/examples/plugins/arm_plugins.py

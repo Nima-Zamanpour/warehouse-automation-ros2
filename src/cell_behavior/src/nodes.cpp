@@ -247,5 +247,5 @@ void register_nodes(BT::BehaviorTreeFactory & factory, const rclcpp::Node::Share
   factory.registerNodeType<PlaceBin>("PlaceBin", node, "place_bin");
   factory.registerNodeType<RunConveyor>("RunConveyor", node, "run_conveyor");
   factory.registerNodeType<FindCube>("FindCube", node, "find_cube");
-  factory.registerNodeType<SortCube>("SortCube", node, "sorter/sort_cube");
+  factory.registerNodeType<SortCube>("SortCube", node, "sort_cube");
 }

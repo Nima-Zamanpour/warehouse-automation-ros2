@@ -1,0 +1,21 @@
+# The second sorting arm. Seen from its own foot, only the belt and the mast of the camera are different from station.yaml.
+/**:
+  ros__parameters:
+    # The floor of each box, from the foot of the arm
+    colors: [blue, green, yellow]
+    boxes:
+      blue: [0.0, 0.60, 0.56]
+      green: [-0.45, 0.45, 0.56]
+      yellow: [0.0, -0.60, 0.56]
+
+    # Boxes that are always there: x, y, z of the centre, then the size.
+    # The bins are missing here, because the gripper only moves straight down into them.
+    obstacle_names: [floor, conveyor, camera, camera_mast, sorted_cubes_left, sorted_cubes_back, sorted_cubes_right]
+    obstacles:
+      floor: [0.0, 0.0, -0.06, 6.0, 6.0, 0.1]
+      conveyor: [0.55, -1.25, 0.37, 0.5, 6.7, 0.75]
+      camera: [-0.02, 0.0, 2.15, 1.30, 0.16, 0.20]
+      camera_mast: [-0.60, 0.0, 1.1, 0.1, 0.1, 2.2]   # behind this arm, unlike for the first one
+      sorted_cubes_left: [0.0, 0.60, 0.28, 0.32, 0.32, 0.56]
+      sorted_cubes_back: [-0.45, 0.45, 0.28, 0.32, 0.32, 0.56]
+      sorted_cubes_right: [0.0, -0.60, 0.28, 0.32, 0.32, 0.56]

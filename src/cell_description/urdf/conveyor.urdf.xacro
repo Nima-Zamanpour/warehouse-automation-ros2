@@ -4,6 +4,8 @@
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="conveyor">
   <xacro:arg name="outfeed" default="true"/>  <!-- false: another conveyor takes the bins over -->
   <xacro:arg name="first" default="0.60"/>    <!-- where the belt starts -->
+  <xacro:arg name="mast" default="0.5"/>      <!-- x of the camera mast. A second arm needs the space next to the belt. -->
+  <xacro:property name="mast" value="$(arg mast)"/>
   <xacro:property name="top" value="0.75"/>
   <xacro:property name="width" value="0.5"/>
   <xacro:property name="sorting_y" value="2.7"/>  <!-- middle of a bin that is being emptied -->
@@ -25,8 +27,8 @@
 
   <link name="conveyor">
     <!-- Camera mast -->
-    <xacro:box xyz="0.5 ${sorting_y} 1.1" size="0.06 0.06 2.2" color="frame"/>
-    <xacro:box xyz="0.25 ${sorting_y} 2.2" size="0.56 0.06 0.06" color="frame"/>
+    <xacro:box xyz="${mast} ${sorting_y} 1.1" size="0.06 0.06 2.2" color="frame"/>
+    <xacro:box xyz="${mast/2} ${sorting_y} 2.2" size="${mast + 0.06} 0.06 0.06" color="frame"/>
     <xacro:box xyz="0 ${sorting_y} 2.15" size="0.06 0.10 0.06" color="frame"/>
     <xacro:macro name="leg" params="y">
       <xacro:box xyz="0 ${y} 0.33" size="${width - 0.1} 0.06 0.66" color="frame"/>
